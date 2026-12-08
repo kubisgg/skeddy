@@ -20,15 +20,15 @@ async function submit(event: FormSubmitEvent<typeof state>) {
 
     // Only admins have a panel for now; other accounts would land on a 403 page.
     if (data.user.role !== 'admin') {
-      await authClient.signOut()
+      await signOut()
       error.value = 'To konto nie ma dostępu do panelu'
       return
     }
 
     await navigateTo('/panel')
   } catch {
-    // Better Auth's client returns HTTP errors but throws on network failures.
-    error.value = 'Brak połączenia z serwerem. Spróbuj ponownie.'
+    // Network failures, or a failed sign-out of a non-admin account (its session would otherwise stay open).
+    error.value = 'Nie udało się zalogować. Spróbuj ponownie.'
   } finally {
     loading.value = false
   }

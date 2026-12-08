@@ -3,9 +3,9 @@ const session = authClient.useSession()
 
 const toast = useToast()
 
-async function signOut() {
+async function logOut() {
   try {
-    await authClient.signOut()
+    await signOut()
   } catch {
     toast.add({ title: 'Nie udało się wylogować. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
     return
@@ -25,7 +25,7 @@ async function signOut() {
 
           <template #right>
             <span class="hidden text-sm text-muted sm:inline">{{ session.data?.user.name }} {{ session.data?.user.last_name }}</span>
-            <UButton label="Wyloguj" icon="i-lucide-log-out" color="neutral" variant="outline" @click="signOut" />
+            <UButton label="Wyloguj" icon="i-lucide-log-out" color="neutral" variant="outline" @click="logOut" />
           </template>
         </UDashboardNavbar>
       </template>
