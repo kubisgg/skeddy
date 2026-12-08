@@ -1,8 +1,17 @@
 import { rmSync } from 'node:fs'
+import { requireAuthSecret } from '../server/utils/auth-secret.ts'
 import { databasePath } from '../server/utils/db.ts'
 
 if (process.env.NODE_ENV === 'production') {
   console.error('Refusing to reset the database with NODE_ENV=production.')
+  process.exit(1)
+}
+
+// Checked before the delete: seeding needs auth, and failing after the delete would leave no database at all.
+try {
+  requireAuthSecret()
+} catch (error) {
+  console.error((error as Error).message)
   process.exit(1)
 }
 

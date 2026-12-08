@@ -3,17 +3,13 @@ import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { admin } from 'better-auth/plugins'
 import * as schema from '../database/schema.ts'
-import { maxPasswordLength, minPasswordLength, passwordProblem } from '../../shared/utils/account-rules.ts'
+import { lastNameProblem, maxPasswordLength, minPasswordLength, passwordProblem } from '../../shared/utils/account-rules.ts'
+import { requireAuthSecret } from './auth-secret.ts'
 import { useDb } from './db.ts'
 
-// Without it Better Auth signs sessions and tokens with a public fallback secret in development.
-const secret = process.env.BETTER_AUTH_SECRET?.trim()
-if (!secret) {
-  throw new Error('BETTER_AUTH_SECRET is not set. Copy .env.example to .env and set it.')
-}
-
 export const auth = betterAuth({
-  secret,
+  // Without it Better Auth signs sessions and tokens with a public fallback secret in development.
+  secret: requireAuthSecret(),
   database: drizzleAdapter(useDb(), { provider: 'sqlite', schema }),
   emailAndPassword: {
     enabled: true,
@@ -30,12 +26,13 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      // The admin plugin creates accounts without checking the password policy or our required fields.
-      if (ctx.path !== '/admin/create-user') {
-        return
+      // The admin plugin writes users without checking the password policy or our additional fields.
+      let problem: string | undefined
+      if (ctx.path === '/admin/create-user') {
+        problem = passwordProblem(String(ctx.body?.password ?? '')) ?? lastNameProblem(ctx.body?.data?.last_name)
+      } else if (ctx.path === '/admin/update-user' && ctx.body?.data && 'last_name' in ctx.body.data) {
+        problem = lastNameProblem(ctx.body.data.last_name)
       }
-      const problem = passwordProblem(String(ctx.body?.password ?? ''))
-        ?? (String(ctx.body?.data?.last_name ?? '').trim() ? undefined : 'last_name is required.')
       if (problem) {
         throw new APIError('BAD_REQUEST', { message: problem })
       }
