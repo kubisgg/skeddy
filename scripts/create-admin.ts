@@ -65,18 +65,30 @@ async function askUntilValid(read: () => Promise<string>, validate: (value: stri
   }
 }
 
-const email = values.email?.trim() || await askUntilValid(
-  () => ask('Email: '),
-  value => value.includes('@') ? undefined : 'Enter a valid email address.'
-)
-const name = values['first-name']?.trim() || await askUntilValid(
-  () => ask('First name: '),
-  value => value ? undefined : 'First name cannot be empty.'
-)
-const last_name = values['last-name']?.trim() || await askUntilValid(
-  () => ask('Last name: '),
-  value => value ? undefined : 'Last name cannot be empty.'
-)
+function validateEmail(value: string) {
+  return value.includes('@') ? undefined : 'Enter a valid email address.'
+}
+
+function validateRequired(label: string) {
+  return (value: string) => value ? undefined : `${label} cannot be empty.`
+}
+
+// Flags skip the prompt, so they get the same checks before any question is asked.
+for (const [value, validate] of [
+  [values.email, validateEmail],
+  [values['first-name'], validateRequired('First name')],
+  [values['last-name'], validateRequired('Last name')]
+] as const) {
+  const problem = value === undefined ? undefined : validate(value.trim())
+  if (problem) {
+    console.error(problem)
+    process.exit(1)
+  }
+}
+
+const email = values.email?.trim() ?? await askUntilValid(() => ask('Email: '), validateEmail)
+const name = values['first-name']?.trim() ?? await askUntilValid(() => ask('First name: '), validateRequired('First name'))
+const last_name = values['last-name']?.trim() ?? await askUntilValid(() => ask('Last name: '), validateRequired('Last name'))
 
 let password = ''
 for (;;) {

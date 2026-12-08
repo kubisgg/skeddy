@@ -21,16 +21,19 @@ export function useDb() {
     sqlite.pragma('journal_mode = WAL')
     sqlite.pragma('foreign_keys = ON')
 
-    db = drizzle(sqlite, { schema })
+    const instance = drizzle(sqlite, { schema })
     try {
-      migrate(db, { migrationsFolder: resolve('server/database/migrations') })
+      migrate(instance, { migrationsFolder: resolve('server/database/migrations') })
     } catch (error) {
+      // Cache nothing on failure, so the next call retries instead of reusing an unmigrated connection.
+      sqlite.close()
       // Before the first deploy the init migration is regenerated, so an older local database replays it and collides.
       if (error instanceof Error && /already exists/.test(String(error.cause ?? error.message))) {
         throw new Error(`The database at ${path} was created from an older migration. Run \`pnpm db:reset\`.`, { cause: error })
       }
       throw error
     }
+    db = instance
   }
 
   return db

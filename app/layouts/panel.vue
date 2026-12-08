@@ -1,8 +1,15 @@
 <script setup lang="ts">
 const session = authClient.useSession()
 
+const toast = useToast()
+
 async function signOut() {
-  await authClient.signOut()
+  try {
+    await authClient.signOut()
+  } catch {
+    toast.add({ title: 'Nie udało się wylogować. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
+    return
+  }
   await navigateTo('/login')
 }
 </script>

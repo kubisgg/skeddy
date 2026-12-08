@@ -16,6 +16,6 @@ const session = authClient.useSession()
       </p>
     </div>
 
-    <UEmpty icon="i-lucide-layout-dashboard" title="Tu bedzie dashboard" description="Strona testowa logowania" />
+    <UEmpty icon="i-lucide-layout-dashboard" title="Tu będzie dashboard" description="Strona testowa logowania" />
   </div>
 </template>

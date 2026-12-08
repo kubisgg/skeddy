@@ -8,25 +8,30 @@ const error = ref('')
 async function submit(event: FormSubmitEvent<typeof state>) {
   loading.value = true
 
-  const { data, error: signInError } = await authClient.signIn.email(event.data)
+  try {
+    const { data, error: signInError } = await authClient.signIn.email(event.data)
 
-  if (signInError) {
+    if (signInError) {
+      error.value = signInError.status === 401
+        ? 'Nieprawidłowy email lub hasło'
+        : 'Nie udało się zalogować. Spróbuj ponownie.'
+      return
+    }
+
+    // Only admins have a panel for now; other accounts would land on a 403 page.
+    if (data.user.role !== 'admin') {
+      await authClient.signOut()
+      error.value = 'To konto nie ma dostępu do panelu'
+      return
+    }
+
+    await navigateTo('/panel')
+  } catch {
+    // Better Auth's client returns HTTP errors but throws on network failures.
+    error.value = 'Brak połączenia z serwerem. Spróbuj ponownie.'
+  } finally {
     loading.value = false
-    error.value = signInError.status === 401
-      ? 'Nieprawidłowy email lub hasło'
-      : 'Nie udało się zalogować. Spróbuj ponownie.'
-    return
   }
-
-  // Only admins have a panel for now; other accounts would land on a 403 page.
-  if (data.user.role !== 'admin') {
-    await authClient.signOut()
-    loading.value = false
-    error.value = 'To konto nie ma dostępu do panelu'
-    return
-  }
-
-  await navigateTo('/panel')
 }
 </script>
 

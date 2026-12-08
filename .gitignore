@@ -24,4 +24,4 @@ logs
 !.env.example
 
 # Local database
-data
+/data
