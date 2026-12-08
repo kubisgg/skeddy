@@ -2,8 +2,8 @@ import { stdin, stdout } from 'node:process'
 import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import { parseArgs } from 'node:util'
+import { emailProblem, minPasswordLength, passwordProblem } from '../shared/utils/account-rules.ts'
 
-const minPasswordLength = 8
 
 const { values } = parseArgs({
   options: {
@@ -65,17 +65,13 @@ async function askUntilValid(read: () => Promise<string>, validate: (value: stri
   }
 }
 
-function validateEmail(value: string) {
-  return value.includes('@') ? undefined : 'Enter a valid email address.'
-}
-
 function validateRequired(label: string) {
   return (value: string) => value ? undefined : `${label} cannot be empty.`
 }
 
 // Flags skip the prompt, so they get the same checks before any question is asked.
 for (const [value, validate] of [
-  [values.email, validateEmail],
+  [values.email, emailProblem],
   [values['first-name'], validateRequired('First name')],
   [values['last-name'], validateRequired('Last name')]
 ] as const) {
@@ -86,7 +82,7 @@ for (const [value, validate] of [
   }
 }
 
-const email = values.email?.trim() ?? await askUntilValid(() => ask('Email: '), validateEmail)
+const email = values.email?.trim() ?? await askUntilValid(() => ask('Email: '), emailProblem)
 const name = values['first-name']?.trim() ?? await askUntilValid(() => ask('First name: '), validateRequired('First name'))
 const last_name = values['last-name']?.trim() ?? await askUntilValid(() => ask('Last name: '), validateRequired('Last name'))
 
@@ -94,7 +90,7 @@ let password = ''
 for (;;) {
   password = await askUntilValid(
     () => askHidden(`Password (min. ${minPasswordLength} characters): `),
-    value => value.length >= minPasswordLength ? undefined : `Password must have at least ${minPasswordLength} characters.`
+    passwordProblem
   )
   if (await askHidden('Repeat password: ') === password) {
     break

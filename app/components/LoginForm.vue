@@ -19,7 +19,7 @@ async function submit(event: FormSubmitEvent<typeof state>) {
     }
 
     // Only admins have a panel for now; other accounts would land on a 403 page.
-    if (data.user.role !== 'admin') {
+    if (!isAdmin(data.user.role)) {
       await signOut()
       error.value = 'To konto nie ma dostępu do panelu'
       return
