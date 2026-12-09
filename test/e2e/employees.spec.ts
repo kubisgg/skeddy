@@ -46,10 +46,10 @@ test('the owner adds an employee, who must set a new password at first sign-in',
   await page.goto('/panel')
   await expect(page).toHaveURL('/panel/password-required')
 
-  await page.getByLabel('Obecne hasło').fill(generated)
+  await expect(page.getByLabel('Obecne hasło')).toHaveCount(0)
   await page.getByLabel('Nowe hasło', { exact: true }).fill('nina-own-password')
   await page.getByLabel('Powtórz nowe hasło').fill('nina-own-password')
-  await page.getByRole('button', { name: 'Zmień hasło' }).click()
+  await page.getByRole('button', { name: 'Ustaw hasło' }).click()
   await expect(page).toHaveURL('/panel')
   await expect(page.getByText(`Witaj, ${person.name}.`)).toBeVisible()
 
@@ -116,8 +116,8 @@ test.describe('copying the password over plain HTTP', () => {
       })
     })
     const { passwordDialog, generated } = await addEmployee(page, newEmployee(testInfo))
-    await passwordDialog.getByRole('button', { name: 'Kopiuj' }).click()
-    await expect(passwordDialog.getByRole('button', { name: 'Skopiowano' })).toBeVisible()
+    await passwordDialog.getByRole('button', { name: 'Kopiuj hasło' }).click()
+    await expect(passwordDialog.getByRole('button', { name: 'Skopiowano hasło' })).toBeVisible()
     expect(await page.evaluate(() => document.body.dataset.copied)).toBe(generated)
     await browser.close()
   })

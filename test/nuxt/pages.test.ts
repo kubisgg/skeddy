@@ -47,7 +47,7 @@ describe('login page', () => {
 describe('default layout', () => {
   it('puts the header with the login link above the page', async () => {
     const wrapper = await mountSuspended(DefaultLayout, { slots: { default: () => h('main', 'Strona') } })
-    expect(wrapper.get('a[href="/login"]').text()).toBe('Zaloguj się')
+    expect(wrapper.get('a[href="/login"]').text()).toBe('Panel')
     expect(wrapper.get('main').text()).toBe('Strona')
   })
 

@@ -5,7 +5,7 @@
     </template>
 
     <template #right>
-      <UButton to="/login" label="Zaloguj się" icon="i-lucide-circle-user" color="neutral" variant="outline" />
+      <UButton to="/login" label="Panel" icon="i-lucide-circle-user" color="neutral" variant="outline" />
     </template>
   </UHeader>
 </template>

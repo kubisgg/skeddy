@@ -45,7 +45,8 @@ describe('panel layout', () => {
     const wrapper = await mountLayout()
     expect(wrapper.text()).toContain('Anna Nowak')
     expect(wrapper.get('#content').text()).toBe('Treść panelu')
-    expect(wrapper.get('a[href="/"]').text()).toBe('skeddy')
+    expect(wrapper.get('a[href="/panel"]').text()).toBe('skeddy')
+    expect(wrapper.get('a[href="/"]').text()).toBe('Strona salonu')
   })
 
   it('links the admin to the employees without a section heading', async () => {
@@ -113,7 +114,8 @@ describe('password required page', () => {
   it('asks for a new password and opens the panel once it is changed', async () => {
     const wrapper = await mountSuspended(PasswordRequiredPage)
     expect(wrapper.get('h1').text()).toBe('Ustaw nowe hasło, aby kontynuować')
-    wrapper.findComponent({ name: 'PasswordChangeForm' }).vm.$emit('changed')
+    expect(wrapper.text()).not.toContain('tymczasowe')
+    wrapper.findComponent({ name: 'NewPasswordForm' }).vm.$emit('changed')
     await flushPromises()
     expect(navigateTo).toHaveBeenCalledWith('/panel')
   })

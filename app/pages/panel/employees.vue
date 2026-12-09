@@ -18,23 +18,26 @@ const columns: TableColumn<PanelEmployee>[] = [
   { id: 'actions', header: '', meta: { class: { td: 'text-right' } } }
 ]
 
-// undefined while closed, null when adding a new employee.
-const editing = ref<PanelEmployee | null>()
-const formOpen = computed({
-  get: () => editing.value !== undefined,
-  set: (open) => {
-    if (!open) editing.value = undefined
-  }
-})
+// Each modal keeps its content after closing, so the closing animation does not show another form or title.
+// null means adding a new employee.
+const editing = ref<PanelEmployee | null>(null)
+const formOpen = ref(false)
+// Bumped on every open, so the form starts from fresh values even for the same employee.
+const formKey = ref(0)
+
+function openForm(employee: PanelEmployee | null) {
+  editing.value = employee
+  formKey.value++
+  formOpen.value = true
+}
 
 const revealed = ref<{ name: string, password: string }>()
-const revealOpen = computed({
-  get: () => revealed.value !== undefined,
-  // Dropping the password on close is what makes it visible only once.
-  set: (open) => {
-    if (!open) revealed.value = undefined
-  }
-})
+const revealOpen = ref(false)
+
+function reveal(name: string, password: string) {
+  revealed.value = { name, password }
+  revealOpen.value = true
+}
 
 function fullName(employee: { name: string, last_name: string }) {
   return `${employee.name} ${employee.last_name}`
@@ -42,32 +45,32 @@ function fullName(employee: { name: string, last_name: string }) {
 
 async function saved({ employee, password }: { employee: PanelEmployee, password?: string }) {
   const added = editing.value === null
-  editing.value = undefined
+  formOpen.value = false
   toast.add({ title: added ? `Dodano: ${fullName(employee)}` : `Zapisano zmiany: ${fullName(employee)}`, color: 'success', icon: 'i-lucide-check' })
   if (password) {
-    revealed.value = { name: fullName(employee), password }
+    reveal(fullName(employee), password)
   }
   await refresh()
 }
 
 const resetting = ref<PanelEmployee>()
-const resetOpen = computed({
-  get: () => resetting.value !== undefined,
-  set: (open) => {
-    if (!open) resetting.value = undefined
-  }
-})
+const resetOpen = ref(false)
 const resetLoading = ref(false)
+
+function askToReset() {
+  resetting.value = editing.value!
+  resetOpen.value = true
+}
 
 async function resetPassword() {
   const employee = resetting.value!
   resetLoading.value = true
   try {
     const { password } = await $fetch(`/api/panel/employees/${employee.id}/reset-password`, { method: 'POST' })
-    resetting.value = undefined
-    editing.value = undefined
+    resetOpen.value = false
+    formOpen.value = false
     toast.add({ title: `Zresetowano hasło: ${fullName(employee)}`, color: 'success', icon: 'i-lucide-check' })
-    revealed.value = { name: fullName(employee), password }
+    reveal(fullName(employee), password)
   } catch {
     toast.add({ title: 'Nie udało się zresetować hasła. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
   } finally {
@@ -82,7 +85,7 @@ async function resetPassword() {
       <h1 class="text-2xl font-semibold">
         Pracownicy
       </h1>
-      <UButton label="Dodaj pracownika" icon="i-lucide-user-plus" @click="editing = null" />
+      <UButton label="Dodaj pracownika" icon="i-lucide-user-plus" @click="openForm(null)" />
     </div>
 
     <UAlert v-if="error" color="error" variant="soft" icon="i-lucide-circle-alert" title="Nie udało się wczytać pracowników. Odśwież stronę." />
@@ -100,19 +103,20 @@ async function resetPassword() {
         <UBadge :label="row.original.active ? 'Aktywny' : 'Nieaktywny'" :color="row.original.active ? 'success' : 'neutral'" variant="subtle" />
       </template>
       <template #actions-cell="{ row }">
-        <UButton label="Edytuj" icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" :aria-label="`Edytuj: ${fullName(row.original)}`" @click="editing = row.original" />
+        <UButton label="Edytuj" icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" :aria-label="`Edytuj: ${fullName(row.original)}`" @click="openForm(row.original)" />
       </template>
     </UTable>
 
     <UModal v-model:open="formOpen" :title="editing ? `Edycja: ${fullName(editing)}` : 'Nowy pracownik'">
       <template #body>
         <EmployeeForm
+          :key="formKey"
           :employee="editing ?? undefined"
           :categories="categories"
           :is-self="editing?.id === session.data?.user.id"
           @saved="saved"
-          @cancel="editing = undefined"
-          @reset-password="resetting = editing ?? undefined"
+          @cancel="formOpen = false"
+          @reset-password="askToReset"
         />
       </template>
     </UModal>
@@ -126,6 +130,7 @@ async function resetPassword() {
       @confirm="resetPassword"
     />
 
-    <OneTimePasswordModal v-if="revealed" v-model:open="revealOpen" :employee-name="revealed.name" :password="revealed.password" />
+    <!-- Dropping the password once the modal has closed is what makes it visible only once. -->
+    <OneTimePasswordModal v-if="revealed" v-model:open="revealOpen" :employee-name="revealed.name" :password="revealed.password" @closed="revealed = undefined" />
   </div>
 </template>

@@ -19,10 +19,14 @@ const navigation = computed(() => {
   <UDashboardGroup>
     <UDashboardSidebar>
       <template #header>
-        <NuxtLink to="/" class="text-2xl font-extrabold tracking-tighter text-primary">skeddy</NuxtLink>
+        <NuxtLink to="/panel" class="text-2xl font-extrabold tracking-tighter text-primary">skeddy</NuxtLink>
       </template>
 
       <UNavigationMenu :items="navigation" orientation="vertical" />
+
+      <template #footer>
+        <UButton to="/" label="Strona salonu" icon="i-lucide-store" color="neutral" variant="ghost" block class="justify-start" />
+      </template>
     </UDashboardSidebar>
 
     <UDashboardPanel>

@@ -9,13 +9,10 @@ async function done() {
 
 <template>
   <div class="mx-auto w-full max-w-sm py-8">
-    <h1 class="mb-2 text-2xl font-semibold text-highlighted">
+    <h1 class="mb-6 text-2xl font-semibold text-highlighted">
       Ustaw nowe hasło, aby kontynuować
     </h1>
-    <p class="mb-6 text-muted">
-      Konto ma hasło tymczasowe od właściciela salonu.
-    </p>
 
-    <PasswordChangeForm @changed="done" />
+    <NewPasswordForm @changed="done" />
   </div>
 </template>

@@ -325,6 +325,57 @@ describe('forced password change', () => {
   })
 })
 
+describe('POST /api/panel/password', () => {
+  async function newEmployee() {
+    const { headers } = await adminHeaders()
+    const { employee, password: generated } = await createEmployee(headers)
+    return { employee, generated, headers: await signIn(employee.email, generated) }
+  }
+
+  function setPassword(headers: Headers, body: unknown) {
+    const event: FakeEvent = { headers, body }
+    return call('panel/password.post.ts', event).then(() => event)
+  }
+
+  it('sets the first own password without the temporary one, keeps this session and ends the others', async () => {
+    const { employee, generated, headers } = await newEmployee()
+    const otherSession = await signIn(employee.email, generated)
+
+    const event = await setPassword(headers, { newPassword: 'own-password-1' })
+    expect(event.status).toBe(204)
+    expect(storedUser(employee.id).must_change_password).toBe(0)
+    expect(await auth.api.getSession({ headers })).toMatchObject({ user: { id: employee.id } })
+    expect(await auth.api.getSession({ headers: otherSession })).toBeNull()
+    expect((await signInRequest(employee.email, generated)).status).toBe(401)
+    expect((await signInRequest(employee.email, 'own-password-1')).status).toBe(200)
+  })
+
+  it('works only while the change is required', async () => {
+    const { headers } = await newEmployee()
+    await setPassword(headers, { newPassword: 'own-password-1' })
+    await expect(setPassword(headers, { newPassword: 'own-password-2' }))
+      .rejects.toMatchObject({ statusCode: 403, message: 'No password change is required' })
+    await expect(setPassword(new Headers(), { newPassword: 'own-password-2' })).rejects.toMatchObject({ statusCode: 401 })
+  })
+
+  it('does not accept the temporary password again', async () => {
+    const { employee, generated, headers } = await newEmployee()
+    await expect(setPassword(headers, { newPassword: generated }))
+      .rejects.toMatchObject({ statusCode: 400, data: { code: 'SAME_PASSWORD' } })
+    expect(storedUser(employee.id).must_change_password).toBe(1)
+  })
+
+  it.each([
+    ['a short password', { newPassword: 'short' }, 'Password must have at least 8 characters.'],
+    ['no password', {}, 'Password must be a string.'],
+    ['no body', null, 'Password must be a string.']
+  ])('rejects %s', async (_, body, message) => {
+    const { employee, headers } = await newEmployee()
+    await expect(setPassword(headers, body)).rejects.toMatchObject({ statusCode: 400, message })
+    expect(storedUser(employee.id).must_change_password).toBe(1)
+  })
+})
+
 describe('sign-in of a deactivated account', () => {
   async function bannedEmployee() {
     const { headers } = await adminHeaders()
