@@ -62,9 +62,9 @@ describe('panel middleware', () => {
     await expect(panelMiddleware(to('/panel/password-required'), to('/'))).resolves.toBeUndefined()
   })
 
-  it('sends everyone else from the password page to /panel', async () => {
+  it.each(['/panel/password-required', '/panel/password-required/'])('sends everyone else from %s to /panel', async (path) => {
     getSession.mockResolvedValue(session())
-    await expect(panelMiddleware(to('/panel/password-required'), to('/'))).resolves.toBe('redirect:/panel')
+    await expect(panelMiddleware(to(path), to('/'))).resolves.toBe('redirect:/panel')
   })
 
   it.each([

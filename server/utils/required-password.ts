@@ -17,7 +17,7 @@ export async function setRequiredPassword(headers: Headers, body: unknown) {
     throw createError({ statusCode: 403, statusMessage: 'Forbidden', message: 'No password change is required' })
   }
 
-  const newPassword = (body as { newPassword?: unknown } | null)?.newPassword
+  const newPassword = (body as { new_password?: unknown } | null)?.new_password
   const problem = typeof newPassword === 'string' ? passwordProblem(newPassword) : 'Password must be a string.'
   if (problem) {
     throw createError({ statusCode: 400, statusMessage: 'Bad Request', message: problem })

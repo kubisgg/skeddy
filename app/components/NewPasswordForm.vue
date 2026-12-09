@@ -28,7 +28,7 @@ async function submit() {
   loading.value = true
   error.value = ''
   try {
-    await $fetch('/api/panel/password', { method: 'POST', body: { newPassword: state.newPassword } })
+    await $fetch('/api/panel/password', { method: 'POST', body: { new_password: state.newPassword } })
     emit('changed')
   } catch (failure) {
     error.value = (failure as { data?: { data?: { code?: string } } }).data?.data?.code === 'SAME_PASSWORD'

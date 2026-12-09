@@ -1,8 +1,7 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { admin } from 'better-auth/plugins'
-import { eq } from 'drizzle-orm'
 import * as schema from '../database/schema.ts'
 import { lastNameProblem, maxPasswordLength, minPasswordLength, passwordProblem } from '../../shared/utils/account-rules.ts'
 import { trustedIpHeaders } from './auth-ip.ts'
@@ -33,7 +32,7 @@ export const auth = betterAuth({
     additionalFields: {
       // input: false keeps it out of the self-service updateUser endpoint; admins set it via the admin plugin.
       last_name: { type: 'string', required: true, input: false },
-      // Set when the owner creates the account or resets its password; cleared by a successful change-password.
+      // Set when the owner creates the account or resets its password; cleared by POST /api/panel/password.
       must_change_password: { type: 'boolean', required: false, defaultValue: false, input: false }
     }
   },
@@ -45,19 +44,13 @@ export const auth = betterAuth({
         problem = passwordProblem(String(ctx.body?.password ?? '')) ?? lastNameProblem(ctx.body?.data?.last_name)
       } else if (ctx.path === '/admin/update-user' && ctx.body?.data && 'last_name' in ctx.body.data) {
         problem = lastNameProblem(ctx.body.data.last_name)
-      } else if (ctx.path === '/change-password' && ctx.body?.newPassword === ctx.body?.currentPassword) {
-        // Otherwise the forced change could keep the password the owner has seen.
-        problem = 'The new password must differ from the current one.'
+      } else if (ctx.path === '/change-password' && (await getSessionFromCtx(ctx))?.user.must_change_password) {
+        // POST /api/panel/password is the only way out of a required change: it also ends the other sessions
+        // opened with the temporary password, which change-password keeps unless the client asks otherwise.
+        throw new APIError('FORBIDDEN', { message: 'Set the new password in the panel first' })
       }
       if (problem) {
         throw new APIError('BAD_REQUEST', { message: problem })
-      }
-    }),
-    after: createAuthMiddleware(async (ctx) => {
-      const returned = ctx.context.returned
-      if (ctx.path === '/change-password' && !(returned instanceof APIError)) {
-        const { user } = returned as { user: { id: string } }
-        useDb().update(schema.user).set({ must_change_password: false }).where(eq(schema.user.id, user.id)).run()
       }
     })
   },

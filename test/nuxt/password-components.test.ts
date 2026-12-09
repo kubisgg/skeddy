@@ -140,7 +140,7 @@ describe('NewPasswordForm', () => {
   it('sets the new password and reports success', async () => {
     setPassword.mockReturnValue(null)
     const wrapper = await fill('own-password-1')
-    expect(setPassword).toHaveBeenCalledWith({ newPassword: 'own-password-1' })
+    expect(setPassword).toHaveBeenCalledWith({ new_password: 'own-password-1' })
     expect(wrapper.emitted('changed')).toHaveLength(1)
   })
 

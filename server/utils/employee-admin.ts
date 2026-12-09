@@ -24,14 +24,16 @@ function notFound() {
   return createError({ statusCode: 404, statusMessage: 'Not Found', message: 'No such employee' })
 }
 
-function assertEmailFree(db: Db, email: string, exceptUserId = '') {
+// Called inside the write transaction: better-sqlite3 runs it synchronously, so no other request can take
+// the email or delete a category between the check and the insert.
+function assertEmailFree(db: Transaction, email: string, exceptUserId = '') {
   const taken = db.select({ id: user.id }).from(user).where(and(eq(user.email, email), ne(user.id, exceptUserId))).get()
   if (taken) {
     throw createError({ statusCode: 409, statusMessage: 'Conflict', message: 'The email is already used by another account', data: { field: 'email' } })
   }
 }
 
-function assertCategoriesExist(db: Db, ids: number[]) {
+function assertCategoriesExist(db: Transaction, ids: number[]) {
   const found = db.select({ id: category.id }).from(category).where(inArray(category.id, ids)).all()
   if (found.length !== ids.length) {
     throw createError({ statusCode: 400, statusMessage: 'Bad Request', message: 'Unknown category', data: { field: 'category_ids' } })
@@ -72,15 +74,13 @@ async function syncBan(userId: string, headers: Headers) {
  * headers, which the admin plugin checks. The password is returned once and stored only as a hash.
  */
 export async function createEmployee(input: EmployeeInput, headers: Headers) {
-  const db = useDb()
-  assertEmailFree(db, input.email)
-  assertCategoriesExist(db, input.category_ids)
-
   const password = generatePassword()
   const hash = await (await auth.$context).password.hash(password)
   const userId = crypto.randomUUID()
 
-  db.transaction((tx) => {
+  useDb().transaction((tx) => {
+    assertEmailFree(tx, input.email)
+    assertCategoriesExist(tx, input.category_ids)
     tx.insert(user).values({ id: userId, name: input.name, last_name: input.last_name, email: input.email, role: 'user', must_change_password: true }).run()
     tx.insert(account).values({ id: crypto.randomUUID(), accountId: userId, providerId: 'credential', userId, password: hash, updatedAt: new Date() }).run()
     tx.insert(employee).values({ user_id: userId, job_title: input.job_title, active: input.active }).run()
@@ -91,15 +91,14 @@ export async function createEmployee(input: EmployeeInput, headers: Headers) {
 }
 
 export async function updateEmployee(userId: string, input: EmployeeInput, headers: Headers) {
-  const db = useDb()
   const current = findPanelEmployee(userId)
   if (!current) {
     throw notFound()
   }
-  assertEmailFree(db, input.email, userId)
-  assertCategoriesExist(db, input.category_ids)
 
-  db.transaction((tx) => {
+  useDb().transaction((tx) => {
+    assertEmailFree(tx, input.email, userId)
+    assertCategoriesExist(tx, input.category_ids)
     tx.update(user).set({ name: input.name, last_name: input.last_name, email: input.email }).where(eq(user.id, userId)).run()
     tx.update(employee).set({ job_title: input.job_title, active: input.active }).where(eq(employee.user_id, userId)).run()
     replaceLinks(tx, userId, input, current.is_admin)
