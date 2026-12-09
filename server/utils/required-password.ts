@@ -35,6 +35,12 @@ export async function setRequiredPassword(headers: Headers, body: unknown) {
 
   const hash = await context.password.hash(newPassword as string)
   db.transaction((tx) => {
+    // Another request may have changed the password, or an owner reset signed this session out, while hashing.
+    const stillRequired = tx.select({ id: session.id }).from(session).innerJoin(user, eq(user.id, session.userId))
+      .where(and(eq(session.id, current.session.id), eq(user.must_change_password, true))).get()
+    if (!stillRequired) {
+      throw createError({ statusCode: 409, statusMessage: 'Conflict', message: 'The password was changed in the meantime' })
+    }
     tx.update(account).set({ password: hash }).where(and(eq(account.userId, userId), eq(account.providerId, 'credential'))).run()
     tx.update(user).set({ must_change_password: false }).where(eq(user.id, userId)).run()
     // Other sessions were opened with the temporary password too.

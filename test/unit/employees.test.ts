@@ -355,6 +355,22 @@ describe('POST /api/panel/password', () => {
     await expect(setPassword(new Headers(), { new_password: 'own-password-2' })).rejects.toMatchObject({ statusCode: 401 })
   })
 
+  // Both requests pass the first check before either finishes hashing; only the first may write.
+  it('lets only one of two overlapping requests set the password', async () => {
+    const { employee, generated, headers } = await newEmployee()
+    const otherSession = await signIn(employee.email, generated)
+
+    const results = await Promise.allSettled([
+      setPassword(headers, { new_password: 'own-password-1' }),
+      setPassword(otherSession, { new_password: 'own-password-2' })
+    ])
+    expect(results[0]).toMatchObject({ status: 'fulfilled' })
+    expect(results[1]).toMatchObject({ status: 'rejected', reason: { statusCode: 409 } })
+    expect((await signInRequest(employee.email, 'own-password-1')).status).toBe(200)
+    expect((await signInRequest(employee.email, 'own-password-2')).status).toBe(401)
+    expect(await auth.api.getSession({ headers })).toMatchObject({ user: { id: employee.id } })
+  })
+
   it('does not accept the temporary password again', async () => {
     const { employee, generated, headers } = await newEmployee()
     await expect(setPassword(headers, { new_password: generated }))
