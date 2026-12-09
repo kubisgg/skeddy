@@ -1,0 +1,155 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Every push to main gets its own finished run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+
+    outputs:
+      passed-on-pr: ${{ steps.pr.outputs.passed }}
+      e2e: ${{ steps.paths.outputs.e2e }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A merge that leaves main with exactly the files a pull request's last green run tested
+      # gets no second run. Any other push, such as a merge of a branch behind main, runs everything.
+      - name: Find a passed pull request run with the same files
+        id: pr
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        # An API error only means a full run, never a failed one.
+        run: |
+          tree=$(git rev-parse "$SHA^{tree}")
+          numbers=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.merged_at != null) | .number') || numbers=
+          for number in $numbers; do
+            head=$(gh api "repos/$REPO/pulls/$number" --jq .head.sha) || continue
+            head_tree=$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha) || continue
+            if [ "$head_tree" != "$tree" ]; then
+              echo "PR #$number had different files at $head."
+              continue
+            fi
+            run=$(gh run list --repo "$REPO" --workflow ci.yml --event pull_request --commit "$head" --status success --limit 1 --json url --jq '.[0].url // empty') || run=
+            if [ -n "$run" ]; then
+              echo "Same files passed on PR #$number: $run" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo passed=true >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "PR #$number has no passed run for $head."
+          done
+          echo passed=false >> "$GITHUB_OUTPUT"
+
+      - name: Check whether browser tests are affected
+        id: paths
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # A new branch or a force push leaves no usable base, so everything counts as changed.
+          if ! changed=$(git diff --name-only "$BASE...$HEAD" 2>/dev/null); then
+            echo "No diff base; running browser tests."
+            echo e2e=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          relevant=$(printf '%s\n' "$changed" | grep -E '^(app|server|shared|public|scripts|test/e2e)/|^(nuxt\.config\.ts|playwright\.config\.ts|tsconfig\.json|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nuxtrc|\.github/workflows/ci\.yml)$' || true)
+          if [ -n "$relevant" ]; then
+            printf 'Browser tests run for:\n%s\n' "$relevant"
+            echo e2e=true >> "$GITHUB_OUTPUT"
+          else
+            echo "No change reaches the browser tests."
+            echo e2e=false >> "$GITHUB_OUTPUT"
+          fi
+
+  check:
+    needs: plan
+    if: needs.plan.outputs.passed-on-pr != 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit and component tests with coverage
+        run: pnpm test:coverage
+
+      - name: Build
+        run: pnpm build
+
+  e2e:
+    needs: plan
+    if: needs.plan.outputs.passed-on-pr != 'true' && needs.plan.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install browsers
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: Browser tests
+        run: pnpm test:e2e
+
+      - name: Upload failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-failures
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
