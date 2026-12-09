@@ -18,13 +18,13 @@ afterEach(() => {
 
 describe('databasePath', () => {
   it('defaults to data/skeddy.sqlite in the working directory', async () => {
-    delete process.env.DATABASE_PATH
+    vi.stubEnv('DATABASE_PATH', undefined)
     const { databasePath } = await loadDb()
     expect(databasePath()).toBe(resolve('data/skeddy.sqlite'))
   })
 
   it('resolves DATABASE_PATH against the working directory', async () => {
-    process.env.DATABASE_PATH = 'tmp/other.sqlite'
+    vi.stubEnv('DATABASE_PATH', 'tmp/other.sqlite')
     const { databasePath } = await loadDb()
     expect(databasePath()).toBe(resolve('tmp/other.sqlite'))
   })

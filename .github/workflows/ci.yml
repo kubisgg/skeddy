@@ -45,7 +45,7 @@ jobs:
         # An API error only means a full run, never a failed one.
         run: |
           tree=$(git rev-parse "$SHA^{tree}")
-          numbers=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.merged_at != null) | .number') || numbers=
+          numbers=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.merged_at != null and .base.ref == "main") | .number') || numbers=
           for number in $numbers; do
             head=$(gh api "repos/$REPO/pulls/$number" --jq .head.sha) || continue
             head_tree=$(gh api "repos/$REPO/git/commits/$head" --jq .tree.sha) || continue
@@ -53,7 +53,8 @@ jobs:
               echo "PR #$number had different files at $head."
               continue
             fi
-            run=$(gh run list --repo "$REPO" --workflow ci.yml --event pull_request --commit "$head" --status success --limit 1 --json url --jq '.[0].url // empty') || run=
+            # Only the newest run counts, so a later failure on the same commit is not hidden by an older pass.
+            run=$(gh run list --repo "$REPO" --workflow ci.yml --event pull_request --commit "$head" --limit 1 --json url,status,conclusion --jq '.[0] | select(.status == "completed" and .conclusion == "success") | .url') || run=
             if [ -n "$run" ]; then
               echo "Same files passed on PR #$number: $run" | tee -a "$GITHUB_STEP_SUMMARY"
               echo passed=true >> "$GITHUB_OUTPUT"
@@ -66,11 +67,12 @@ jobs:
       - name: Check whether browser tests are affected
         id: paths
         env:
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          # A pull request is compared with where it branched off; a push with the commit main had before,
+          # so a force push back to an older commit still shows the files it reverted.
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}...{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
         run: |
-          # A new branch or a force push leaves no usable base, so everything counts as changed.
-          if ! changed=$(git diff --name-only "$BASE...$HEAD" 2>/dev/null); then
+          # The first push of a branch has no previous commit, so everything counts as changed.
+          if ! changed=$(git diff --name-only "$RANGE" 2>/dev/null); then
             echo "No diff base; running browser tests."
             echo e2e=true >> "$GITHUB_OUTPUT"
             exit 0

@@ -8,7 +8,9 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['test/unit/**/*.test.ts'],
-          environment: 'node'
+          environment: 'node',
+          globalSetup: ['test/unit/support/global-setup.ts'],
+          unstubEnvs: true
         }
       },
       await defineVitestProject({

@@ -3,6 +3,7 @@ import { testOrigin, useAuthEnv } from './support/env.ts'
 
 const password = 'correct-horse-1'
 let auth: typeof import('../../server/utils/auth.ts').auth
+let db: ReturnType<typeof import('../../server/utils/db.ts').useDb>
 
 beforeAll(async () => {
   useAuthEnv()
@@ -10,6 +11,7 @@ beforeAll(async () => {
   vi.stubEnv('NODE_ENV', 'development')
   vi.stubEnv('TEST', '')
   ;({ auth } = await import('../../server/utils/auth.ts'))
+  db = (await import('../../server/utils/db.ts')).useDb()
   vi.unstubAllEnvs()
 })
 
@@ -63,7 +65,7 @@ describe('accounts created by the admin plugin', () => {
     const email = uniqueEmail('rejected')
     const body = { email, password, role: 'user' as const, name: 'Anna', data: { last_name: 'Nowak' } as Record<string, unknown>, ...override }
     await expect(auth.api.createUser({ body: body as never })).rejects.toMatchObject({ statusCode: 400, body: { message } })
-    await expect(signIn(email).catch(() => 'missing')).resolves.toBe('missing')
+    expect(db.$client.prepare('select count(*) from user where email = ?').pluck().get(email)).toBe(0)
   })
 })
 

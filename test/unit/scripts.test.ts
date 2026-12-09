@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
 import Database from 'better-sqlite3'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { testSecret, useTempDatabase } from './support/env.ts'
 
 // The scripts run as separate processes, the way `pnpm db:reset` and `pnpm admin:create` start them.
@@ -21,6 +21,9 @@ function users(path: string) {
   sqlite.close()
   return rows
 }
+
+// Each run starts Node and hashes passwords with scrypt, which takes seconds on a busy CI runner.
+vi.setConfig({ testTimeout: 30_000 })
 
 describe('reset-db', () => {
   it('recreates the database with the two test accounts', () => {

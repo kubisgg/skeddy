@@ -39,16 +39,22 @@ describe('schema', () => {
     expect(db.select().from(schema.account).all()).toEqual([])
   })
 
+  // Every row starts at epoch 0, so only $onUpdate can move updatedAt forward.
+  const epoch = new Date(0)
   it.each([
-    ['user', schema.user, { id: 'u2', name: 'Ewa', last_name: 'Kowalska', email: 'ewa@skeddy.test' }, { name: 'Ola' }],
-    ['session', schema.session, { id: 's2', token: 't2', userId: 'u2', expiresAt: new Date(0), updatedAt: new Date(0) }, { token: 't3' }],
-    ['account', schema.account, { id: 'a2', accountId: 'u2', providerId: 'credential', userId: 'u2', updatedAt: new Date(0) }, { scope: 'x' }],
-    ['verification', schema.verification, { id: 'v1', identifier: 'reset', value: 'code', expiresAt: new Date(0), updatedAt: new Date(0) }, { value: 'new' }]
-  ] as const)('sets updatedAt when a %s row changes', (_, table, row, change) => {
-    db.insert(table).values(row as never).run()
+    ['user', schema.user, { name: 'Ola' }, () => ({})],
+    ['session', schema.session, { token: 'changed' }, (id: string) => ({ token: `t-${id}`, userId: id, expiresAt: epoch })],
+    ['account', schema.account, { scope: 'x' }, (id: string) => ({ accountId: id, providerId: 'credential', userId: id })],
+    ['verification', schema.verification, { value: 'new' }, () => ({ identifier: 'reset', value: 'code', expiresAt: epoch })]
+  ] as const)('sets updatedAt when a %s row changes', (name, table, change, columns) => {
+    const id = `${name}-updated`
+    db.insert(schema.user).values({ id, name: 'Ewa', last_name: 'Kowalska', email: `${id}@skeddy.test`, updatedAt: epoch }).onConflictDoNothing().run()
+    if (table !== schema.user) {
+      db.insert(table).values({ id, updatedAt: epoch, ...columns(id) } as never).run()
+    }
     const before = Date.now()
-    db.update(table).set(change as never).where(eq(table.id, row.id)).run()
-    const [{ updatedAt }] = db.select({ updatedAt: table.updatedAt }).from(table).where(eq(table.id, row.id)).all() as [{ updatedAt: Date }]
+    db.update(table).set(change as never).where(eq(table.id, id)).run()
+    const [{ updatedAt }] = db.select({ updatedAt: table.updatedAt }).from(table).where(eq(table.id, id)).all() as [{ updatedAt: Date }]
     expect(updatedAt.getTime()).toBeGreaterThanOrEqual(before - 1000)
   })
 })
