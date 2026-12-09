@@ -360,15 +360,19 @@ describe('POST /api/panel/password', () => {
     const { employee, generated, headers } = await newEmployee()
     const otherSession = await signIn(employee.email, generated)
 
-    const results = await Promise.allSettled([
-      setPassword(headers, { new_password: 'own-password-1' }),
-      setPassword(otherSession, { new_password: 'own-password-2' })
-    ])
-    expect(results[0]).toMatchObject({ status: 'fulfilled' })
-    expect(results[1]).toMatchObject({ status: 'rejected', reason: { statusCode: 409 } })
-    expect((await signInRequest(employee.email, 'own-password-1')).status).toBe(200)
-    expect((await signInRequest(employee.email, 'own-password-2')).status).toBe(401)
-    expect(await auth.api.getSession({ headers })).toMatchObject({ user: { id: employee.id } })
+    const attempts = [
+      { headers, password: 'own-password-1' },
+      { headers: otherSession, password: 'own-password-2' }
+    ]
+    const results = await Promise.allSettled(attempts.map(attempt => setPassword(attempt.headers, { new_password: attempt.password })))
+    // Either may finish hashing first.
+    const winner = results.findIndex(result => result.status === 'fulfilled')
+    const loser = 1 - winner
+    expect(winner).not.toBe(-1)
+    expect(results[loser]).toMatchObject({ status: 'rejected', reason: { statusCode: 409 } })
+    expect((await signInRequest(employee.email, attempts[winner]!.password)).status).toBe(200)
+    expect((await signInRequest(employee.email, attempts[loser]!.password)).status).toBe(401)
+    expect(await auth.api.getSession({ headers: attempts[winner]!.headers })).toMatchObject({ user: { id: employee.id } })
   })
 
   it('does not accept the temporary password again', async () => {
