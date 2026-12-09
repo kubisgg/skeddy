@@ -1,5 +1,5 @@
 import { and, eq, inArray, ne } from 'drizzle-orm'
-import { account, category, employee, employee_category, user, user_permission } from '../database/schema.ts'
+import { account, category, employee, employee_category, session, user, user_permission } from '../database/schema.ts'
 import { isAdmin } from '../../shared/utils/account-rules.ts'
 import { parseEmployeeInput, type EmployeeInput } from '../../shared/utils/employee-rules.ts'
 import { auth } from './auth.ts'
@@ -108,7 +108,7 @@ export async function updateEmployee(userId: string, input: EmployeeInput, heade
 }
 
 /** Sets a new generated password, signs the employee out everywhere and makes them choose their own on next sign-in. */
-export async function resetEmployeePassword(userId: string, ownerId: string, headers: Headers) {
+export async function resetEmployeePassword(userId: string, ownerId: string) {
   if (!findPanelEmployee(userId)) {
     throw notFound()
   }
@@ -117,9 +117,13 @@ export async function resetEmployeePassword(userId: string, ownerId: string, hea
     throw createError({ statusCode: 400, statusMessage: 'Bad Request', message: 'Change your own password in the settings instead' })
   }
   const password = generatePassword()
-  // Set first: if a later step fails, the employee still has to change the password before using the panel.
-  useDb().update(user).set({ must_change_password: true }).where(eq(user.id, userId)).run()
-  await auth.api.setUserPassword({ body: { userId, newPassword: password }, headers })
-  await auth.api.revokeUserSessions({ body: { userId }, headers })
+  const hash = await (await auth.$context).password.hash(password)
+  // One transaction: an old session that outlived the flag could otherwise set its own password through
+  // POST /api/panel/password before being signed out.
+  useDb().transaction((tx) => {
+    tx.update(account).set({ password: hash }).where(and(eq(account.userId, userId), eq(account.providerId, 'credential'))).run()
+    tx.update(user).set({ must_change_password: true }).where(eq(user.id, userId)).run()
+    tx.delete(session).where(eq(session.userId, userId)).run()
+  })
   return password
 }

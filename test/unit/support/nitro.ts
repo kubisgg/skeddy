@@ -2,6 +2,8 @@ import { vi } from 'vitest'
 
 export interface FakeEvent {
   headers: Headers
+  method?: string
+  path?: string
   body?: unknown
   params?: Record<string, string>
   status?: number
@@ -14,6 +16,8 @@ export function stubNitroGlobals() {
     Object.assign(new Error(input.message), { statusCode: input.statusCode, statusMessage: input.statusMessage, data: input.data }))
   vi.stubGlobal('readBody', async (event: FakeEvent) => event.body)
   vi.stubGlobal('getRouterParam', (event: FakeEvent, name: string) => event.params?.[name])
+  vi.stubGlobal('getRequestHeader', (event: FakeEvent, name: string) => event.headers.get(name) ?? undefined)
+  vi.stubGlobal('getRequestHost', (event: FakeEvent) => event.headers.get('host') ?? '')
   vi.stubGlobal('setResponseStatus', (event: FakeEvent, status: number) => {
     event.status = status
   })
@@ -29,7 +33,12 @@ export async function importServer<T>(path: string) {
   return await import(/* @vite-ignore */ `../../../server/${path}`) as T
 }
 
+/** Loads a handler module under server/, e.g. `middleware/panel-same-origin.ts`. */
+export async function loadHandler(path: string) {
+  return (await importServer<{ default: Handler }>(path)).default
+}
+
 /** Loads a route under server/api, e.g. `panel/me.get.ts`. */
 export async function loadRoute(route: string) {
-  return (await importServer<{ default: Handler }>(`api/${route}`)).default
+  return await loadHandler(`api/${route}`)
 }
