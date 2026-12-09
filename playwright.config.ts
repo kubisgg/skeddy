@@ -36,6 +36,8 @@ export default defineConfig({
       // Required when starting the built server so Better Auth derives the Secure cookie flag from this HTTP origin.
       BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
       BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
+      // The clipboard test opens the app under this name, because 127.0.0.1 counts as a secure context.
+      BETTER_AUTH_TRUSTED_ORIGINS: 'http://skeddy.test:3210',
       // Dedicated header for parallel test isolation; keeps X-Forwarded-For untrusted.
       TRUSTED_IP_HEADER: 'x-e2e-client-ip'
     },

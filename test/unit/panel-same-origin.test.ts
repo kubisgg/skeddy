@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadHandler, stubNitroGlobals } from './support/nitro.ts'
 
 let check: Awaited<ReturnType<typeof loadHandler>>
@@ -6,6 +6,13 @@ let check: Awaited<ReturnType<typeof loadHandler>>
 beforeAll(async () => {
   stubNitroGlobals()
   check = await loadHandler('middleware/panel-same-origin.ts')
+})
+
+beforeEach(() => {
+  // Without it the request Host decides, as in development.
+  vi.stubEnv('BETTER_AUTH_URL', undefined)
+  vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', undefined)
+  vi.stubEnv('NODE_ENV', 'development')
 })
 
 // The handler is synchronous; async turns its result or throw into a promise for the assertions.
@@ -32,6 +39,30 @@ describe('panel same-origin check', () => {
     for (const [method, path] of [['POST', '/api/panel/password'], ['PATCH', '/api/panel/employees/e1'], ['POST', '/api/panel/employees/e1/reset-password']]) {
       await expect(request(method!, path!, headers)).rejects.toMatchObject({ statusCode: 403, message: 'Cross-site request refused' })
     }
+  })
+
+  describe('with BETTER_AUTH_URL set', () => {
+    // A reverse proxy rewrote Host to the upstream address; only the configured URL is reliable.
+    function proxied(origin: string) {
+      return check({ method: 'POST', path: '/api/panel/password', headers: new Headers({ host: '127.0.0.1:3000', origin }) })
+    }
+
+    it('accepts the configured origin over plain HTTP, whatever Host says', async () => {
+      vi.stubEnv('BETTER_AUTH_URL', 'http://salon.example')
+      await expect((async () => proxied('http://salon.example'))()).resolves.toBeUndefined()
+    })
+
+    it('also accepts origins listed in BETTER_AUTH_TRUSTED_ORIGINS, which Better Auth trusts for sign-in', async () => {
+      vi.stubEnv('BETTER_AUTH_URL', 'http://salon.example')
+      vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'not a url, http://salon.tailnet.example:3000')
+      await expect((async () => proxied('http://salon.tailnet.example:3000'))()).resolves.toBeUndefined()
+      await expect((async () => proxied('http://other.tailnet.example:3000'))()).rejects.toMatchObject({ statusCode: 403 })
+    })
+
+    it.each(['https://salon.example', 'http://salon.example:8080', 'http://127.0.0.1:3000'])('refuses %s, which is not the configured origin', async (origin) => {
+      vi.stubEnv('BETTER_AUTH_URL', 'http://salon.example')
+      await expect((async () => proxied(origin))()).rejects.toMatchObject({ statusCode: 403 })
+    })
   })
 
   it('ignores reads and paths outside the panel API', async () => {
