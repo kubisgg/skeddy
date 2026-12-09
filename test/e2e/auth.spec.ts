@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { expect, test } from './fixtures.ts'
 import { admin, logIn, password, signInWithApi, user } from './accounts.ts'
 
@@ -113,6 +114,20 @@ test.describe('auth API', () => {
     const response = await request.post('/api/auth/sign-in/email', { data: { email: admin.email, password }, headers: { origin: 'https://evil.example' } })
     expect(response.status()).toBe(403)
   })
+})
+
+test('refuses to start the production build without BETTER_AUTH_URL', () => {
+  const result = spawnSync(process.execPath, ['.output/server/index.mjs'], {
+    encoding: 'utf8',
+    timeout: 10_000,
+    env: {
+      PATH: process.env.PATH,
+      NODE_ENV: 'production',
+      BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth'
+    }
+  })
+  expect(result.status).not.toBe(0)
+  expect(result.stderr).toContain('BETTER_AUTH_URL is not set.')
 })
 
 test('limits repeated sign-in attempts from one address', async ({ request }) => {
