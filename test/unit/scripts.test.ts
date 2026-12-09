@@ -26,7 +26,7 @@ function users(path: string) {
 vi.setConfig({ testTimeout: 30_000 })
 
 describe('reset-db', () => {
-  it('recreates the database with the two test accounts', () => {
+  it('recreates the database with the seeded staff', () => {
     const path = useTempDatabase()
     expect(run('reset-db.ts').code).toBe(0)
     const sqlite = new Database(path)
@@ -37,10 +37,43 @@ describe('reset-db', () => {
     expect(code).toBe(0)
     expect(stdout).toContain(`Deleted ${path}`)
     expect(stdout).toContain('Created admin admin@skeddy.local / ZAQ!2wsx')
-    expect(stdout).toContain('Created user user@skeddy.local / ZAQ!2wsx')
+    expect(stdout).toContain('Created user oliver@skeddy.local / ZAQ!2wsx')
     expect(users(path)).toEqual([
-      { email: 'admin@skeddy.local', name: 'Admin', last_name: 'Account', role: 'admin' },
-      { email: 'user@skeddy.local', name: 'User', last_name: 'Account', role: 'user' }
+      { email: 'admin@skeddy.local', name: 'Sam', last_name: 'Carter', role: 'admin' },
+      { email: 'ivy@skeddy.local', name: 'Ivy', last_name: 'Brooks', role: 'user' },
+      { email: 'leo@skeddy.local', name: 'Leo', last_name: 'Hart', role: 'user' },
+      { email: 'maya@skeddy.local', name: 'Maya', last_name: 'Collins', role: 'user' },
+      { email: 'oliver@skeddy.local', name: 'Oliver', last_name: 'Bennett', role: 'user' }
+    ])
+  })
+
+  it('seeds profiles, a banned inactive employee and schedule overrides from today', () => {
+    const path = useTempDatabase()
+    expect(run('reset-db.ts').code).toBe(0)
+    const sqlite = new Database(path, { readonly: true })
+    const profiles = sqlite.prepare(`
+      select u.email, e.active, u.banned, u.must_change_password,
+        (select group_concat(c.name, ',') from employee_category ec join category c on c.id = ec.category_id where ec.employee_id = e.user_id) as categories,
+        (select count(*) from work_hours w where w.employee_id = e.user_id) as weekdays
+      from employee e join user u on u.id = e.user_id order by u.email`).all()
+    const overrides = sqlite.prepare('select date from schedule_override order by date').pluck().all() as string[]
+    const permissions = sqlite.prepare('select u.email, p.permission from user_permission p join user u on u.id = p.user_id order by 1, 2').all()
+    sqlite.close()
+
+    expect(profiles).toMatchObject([
+      { email: 'admin@skeddy.local', active: 1, banned: 0, must_change_password: 0, weekdays: 6 },
+      { email: 'ivy@skeddy.local', active: 0, banned: 1 },
+      { email: 'leo@skeddy.local', active: 1, banned: 0, categories: 'Hair' },
+      { email: 'maya@skeddy.local', active: 1, banned: 0 },
+      { email: 'oliver@skeddy.local', active: 1, banned: 0 }
+    ])
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date())
+    expect(overrides.length).toBeGreaterThan(0)
+    expect(overrides.every(date => date > today)).toBe(true)
+    expect(permissions).toEqual([
+      { email: 'maya@skeddy.local', permission: 'services' },
+      { email: 'oliver@skeddy.local', permission: 'bookings' },
+      { email: 'oliver@skeddy.local', permission: 'schedules' }
     ])
   })
 
@@ -59,7 +92,7 @@ describe('reset-db', () => {
     const { code, stderr } = run('reset-db.ts', { env: { BETTER_AUTH_SECRET: '' } })
     expect(code).toBe(1)
     expect(stderr).toContain('BETTER_AUTH_SECRET is not set.')
-    expect(users(path)).toHaveLength(2)
+    expect(users(path)).toHaveLength(5)
   })
 })
 

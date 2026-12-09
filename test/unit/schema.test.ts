@@ -24,6 +24,33 @@ describe('schema', () => {
     expect(config.indexes.map(index => index.config.name)).toEqual([indexName])
   })
 
+  it.each([
+    [schema.employee, ['user']],
+    [schema.employee_category, ['employee', 'category']],
+    [schema.work_hours, ['employee']],
+    [schema.schedule_override, ['employee']],
+    [schema.user_permission, ['user']]
+  ])('removes %#: rows of employee data together with what they point to', (table, targets) => {
+    const foreignKeys = getTableConfig(table).foreignKeys
+    expect(foreignKeys.map(foreignKey => getTableConfig(foreignKey.reference().foreignTable).name)).toEqual(targets)
+    expect(foreignKeys.every(foreignKey => foreignKey.onDelete === 'cascade')).toBe(true)
+  })
+
+  it('deletes the employee profile, its schedule, categories and permissions together with the user', () => {
+    db.insert(schema.user).values({ id: 'e1', name: 'Ola', last_name: 'Nowak', email: 'ola@skeddy.test' }).run()
+    db.insert(schema.employee).values({ user_id: 'e1', job_title: 'Barber' }).run()
+    const { id: categoryId } = db.insert(schema.category).values({ name: 'Hair' }).returning().get()
+    db.insert(schema.employee_category).values({ employee_id: 'e1', category_id: categoryId }).run()
+    db.insert(schema.work_hours).values({ employee_id: 'e1', weekday: 0, start_time: '10:00', end_time: '18:00' }).run()
+    db.insert(schema.schedule_override).values({ employee_id: 'e1', date: '2030-01-01', start_time: null, end_time: null }).run()
+    db.insert(schema.user_permission).values({ user_id: 'e1', permission: 'services' }).run()
+
+    db.delete(schema.user).where(eq(schema.user.id, 'e1')).run()
+    for (const table of [schema.employee, schema.employee_category, schema.work_hours, schema.schedule_override, schema.user_permission]) {
+      expect(db.select().from(table).all()).toEqual([])
+    }
+  })
+
   it('indexes verification identifiers', () => {
     expect(getTableConfig(schema.verification).indexes.map(index => index.config.name)).toEqual(['verification_identifier_idx'])
   })
