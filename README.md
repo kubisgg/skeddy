@@ -39,10 +39,12 @@ Po pobraniu zmian w schemacie od innej osoby odpal `pnpm db:reset`. Serwer sam o
 | Komenda | Co robi |
 | --- | --- |
 | `pnpm test` | Testy jednostkowe (`test/unit`, Node) i komponentów (`test/nuxt`, środowisko Nuxt) |
-| `pnpm test:coverage` | To samo z pokryciem; poniżej 100% linii, funkcji i instrukcji kończy się błędem |
+| `pnpm test:coverage` | To samo z pokryciem kodu z `app/`, `server/` i `shared/`; poniżej 100% linii, funkcji i instrukcji kończy się błędem |
 | `pnpm test:e2e` | Buduje aplikację i uruchamia testy Playwright (`test/e2e`) w Chromium, Firefoksie i WebKicie |
 | `pnpm typecheck` | Sprawdza typy w aplikacji, testach i skryptach |
 
-Przed pierwszym `pnpm test:e2e` zainstaluj przeglądarki: `pnpm exec playwright install chromium firefox webkit`. Testy E2E mają własną bazę w katalogu tymczasowym, więc nie ruszają `data/skeddy.sqlite`.
+Przed pierwszym `pnpm test:e2e` zainstaluj przeglądarki: `pnpm exec playwright install chromium firefox webkit`. Testy E2E mają własną bazę w `.e2e/`, więc nie ruszają `data/skeddy.sqlite`. Port 3210 musi być wolny.
+
+Skrypty z `scripts/` testy uruchamiają jako osobne procesy, tak jak `pnpm db:reset`, więc nie wchodzą do raportu pokrycia.
 
 CI uruchamia to samo na każdym PR i po pushu do `main`. Playwright startuje tylko wtedy, gdy zmiana dotyka kodu aplikacji, testów E2E albo zależności. Push do `main`, który daje dokładnie te same pliki co ostatni zielony przebieg PR-a, nie uruchamia testów drugi raz.

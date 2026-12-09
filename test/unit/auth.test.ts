@@ -26,6 +26,10 @@ async function createUser(role: 'admin' | 'user' | 'user,admin', email = uniqueE
   return user
 }
 
+function storedNames(email: string) {
+  return db.$client.prepare('select name, last_name from user where email = ?').get(email)
+}
+
 async function signIn(email: string, pass = password) {
   const { headers } = await auth.api.signInEmail({ body: { email, password: pass }, returnHeaders: true })
   const cookie = headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
@@ -71,9 +75,11 @@ describe('accounts created by the admin plugin', () => {
 
 describe('public endpoints', () => {
   it('has sign-up disabled', async () => {
-    const response = await post('/sign-up/email', { email: uniqueEmail('signup'), password, name: 'Eve', last_name: 'X' })
+    const email = uniqueEmail('signup')
+    const response = await post('/sign-up/email', { email, password, name: 'Eve', last_name: 'X' })
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED' })
+    expect(storedNames(email)).toBeUndefined()
   })
 
   it('answers a wrong password with 401', async () => {
@@ -102,14 +108,14 @@ describe('self-service profile updates', () => {
     const headers = await signIn(user.email)
     await expect(auth.api.updateUser({ body: { name: 'Mallory' }, headers }))
       .rejects.toMatchObject({ statusCode: 403, body: { message: 'Only an admin can change the name' } })
+    expect(storedNames(user.email)).toEqual({ name: 'Anna', last_name: 'Nowak' })
   })
 
   it('do not accept last_name from the user', async () => {
     const user = await createUser('user')
     const headers = await signIn(user.email)
     await expect(auth.api.updateUser({ body: { last_name: 'Mallory' } as never, headers })).rejects.toMatchObject({ statusCode: 400 })
-    const session = await auth.api.getSession({ headers })
-    expect(session?.user.last_name).toBe('Nowak')
+    expect(storedNames(user.email)).toEqual({ name: 'Anna', last_name: 'Nowak' })
   })
 
   it('still allow other fields', async () => {
@@ -146,6 +152,7 @@ describe('admin updates', () => {
     const target = await createUser('user')
     await expect(auth.api.adminUpdateUser({ body: { userId: target.id, data: { last_name: lastName } }, headers }))
       .rejects.toMatchObject({ statusCode: 400, body: { message: 'last_name must be a non-empty string.' } })
+    expect(storedNames(target.email)).toEqual({ name: 'Anna', last_name: 'Nowak' })
   })
 
   it('are refused for an account with only the user role', async () => {
@@ -154,6 +161,7 @@ describe('admin updates', () => {
     const target = await createUser('user')
     await expect(auth.api.adminUpdateUser({ body: { userId: target.id, data: { name: 'Hacked' } }, headers }))
       .rejects.toMatchObject({ statusCode: 403 })
+    expect(storedNames(target.email)).toEqual({ name: 'Anna', last_name: 'Nowak' })
   })
 
   it('are allowed for an account with several roles including admin', async () => {

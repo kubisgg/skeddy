@@ -188,8 +188,8 @@ describe('EmployeeAvailability', () => {
   })
 
   it('shows 28 days from today in Warsaw with the employee work days', async () => {
-    // Tuesday 1 December, 23:30 in Warsaw.
-    await openCalendar('2026-12-01T22:30:00Z')
+    // 00:30 on Tuesday 1 December in Warsaw is still Monday 30 November in UTC.
+    await openCalendar('2026-11-30T23:30:00Z')
     const labels = days()
     expect(labels).toHaveLength(28)
     expect(labels[0]).toBe('wtorek, 1 grudnia: dostępny, 10:00–20:00')

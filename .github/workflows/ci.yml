@@ -9,9 +9,10 @@ on:
   pull_request:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # Every push to main gets its own finished run.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new commit cancels the older run of the same pull request. Pushes to main each get their own
+  # group, since a shared one would drop a queued push and leave its changes untested.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   plan:
@@ -70,21 +71,18 @@ jobs:
           # A pull request is compared with where it branched off; a push with the commit main had before,
           # so a force push back to an older commit still shows the files it reverted.
           RANGE: ${{ github.event_name == 'pull_request' && format('{0}...{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+        # Git matches the paths itself, so quoted file names count, and --no-renames lists both sides of a move.
         run: |
-          # The first push of a branch has no previous commit, so everything counts as changed.
-          if ! changed=$(git diff --name-only "$RANGE" 2>/dev/null); then
-            echo "No diff base; running browser tests."
-            echo e2e=true >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          relevant=$(printf '%s\n' "$changed" | grep -E '^(app|server|shared|public|scripts|test/e2e)/|^(nuxt\.config\.ts|playwright\.config\.ts|tsconfig\.json|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nuxtrc|\.github/workflows/ci\.yml)$' || true)
-          if [ -n "$relevant" ]; then
-            printf 'Browser tests run for:\n%s\n' "$relevant"
-            echo e2e=true >> "$GITHUB_OUTPUT"
-          else
-            echo "No change reaches the browser tests."
-            echo e2e=false >> "$GITHUB_OUTPUT"
-          fi
+          paths=(app server shared public scripts test/e2e nuxt.config.ts playwright.config.ts tsconfig.json package.json pnpm-lock.yaml pnpm-workspace.yaml .nuxtrc .github/workflows/ci.yml)
+          git -c core.quotePath=false diff --no-renames --name-only "$RANGE" -- "${paths[@]}" || true
+          status=0
+          git diff --no-renames --quiet "$RANGE" -- "${paths[@]}" || status=$?
+          case $status in
+            0) echo "No change reaches the browser tests."; echo e2e=false >> "$GITHUB_OUTPUT" ;;
+            1) echo e2e=true >> "$GITHUB_OUTPUT" ;;
+            # The first push of a branch has no previous commit, so everything counts as changed.
+            *) echo "No diff base; running browser tests."; echo e2e=true >> "$GITHUB_OUTPUT" ;;
+          esac
 
   check:
     needs: plan

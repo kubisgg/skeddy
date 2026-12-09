@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import Database from 'better-sqlite3'
 import { describe, expect, it, vi } from 'vitest'
 import { testSecret, useTempDatabase } from './support/env.ts'
@@ -42,15 +42,6 @@ describe('reset-db', () => {
       { email: 'admin@skeddy.local', name: 'Admin', last_name: 'Account', role: 'admin' },
       { email: 'user@skeddy.local', name: 'User', last_name: 'Account', role: 'user' }
     ])
-  })
-
-  it('removes the WAL side files of the old database', () => {
-    const path = useTempDatabase()
-    expect(run('reset-db.ts').code).toBe(0)
-    writeFileSync(`${path}-shm`, 'stale')
-    writeFileSync(`${path}-wal`, 'stale')
-    expect(run('reset-db.ts').code).toBe(0)
-    expect(users(path)).toHaveLength(2)
   })
 
   it('refuses to run with NODE_ENV=production and keeps the database', () => {

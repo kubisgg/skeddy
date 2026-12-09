@@ -1,5 +1,4 @@
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 const port = 3210
@@ -26,17 +25,19 @@ export default defineConfig({
   ],
   // Runs the production build from `pnpm build` against a freshly seeded database.
   webServer: {
-    command: 'node scripts/reset-db.ts && NODE_ENV=production node .output/server/index.mjs',
+    command: 'node test/e2e/start-server.ts',
     url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: !process.env.CI,
+    // A server already on the port could be a dev server with its own database, so the run never reuses one.
+    reuseExistingServer: false,
     stdout: 'pipe',
     env: {
-      HOST: '127.0.0.1',
+      // Nitro prefers the NITRO_ variables over HOST and PORT, so these win over anything inherited.
+      NITRO_HOST: '127.0.0.1',
+      NITRO_PORT: String(port),
       // Production deploys set it; without it the build issues __Secure- cookies, which WebKit drops on plain HTTP.
       BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
-      PORT: String(port),
       BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
-      DATABASE_PATH: join(tmpdir(), 'skeddy-e2e', 'skeddy.sqlite')
+      DATABASE_PATH: resolve('.e2e/skeddy.sqlite')
     }
   }
 })
