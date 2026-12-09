@@ -5,29 +5,30 @@ const state = reactive({ email: '', password: '' })
 const loading = ref(false)
 const error = ref('')
 
+function signInErrorMessage({ status, code }: { status: number, code?: string }) {
+  if (status === 401) {
+    return 'Nieprawidłowy email lub hasło'
+  }
+  // The server reports a deactivated account only after a correct password, so this does not reveal which accounts exist.
+  if (code === 'BANNED_USER') {
+    return 'Konto jest nieaktywne. Skontaktuj się z właścicielem salonu.'
+  }
+  return 'Nie udało się zalogować. Spróbuj ponownie.'
+}
+
 async function submit(event: FormSubmitEvent<typeof state>) {
   loading.value = true
 
   try {
-    const { data, error: signInError } = await authClient.signIn.email(event.data)
+    const { error: signInError } = await authClient.signIn.email(event.data)
 
     if (signInError) {
-      error.value = signInError.status === 401
-        ? 'Nieprawidłowy email lub hasło'
-        : 'Nie udało się zalogować. Spróbuj ponownie.'
-      return
-    }
-
-    // Only admins have a panel for now; other accounts would land on a 403 page.
-    if (!isAdmin(data.user.role)) {
-      await signOut()
-      error.value = 'To konto nie ma dostępu do panelu'
+      error.value = signInErrorMessage(signInError)
       return
     }
 
     await navigateTo('/panel')
   } catch {
-    // Network failures, or a failed sign-out of a non-admin account (its session would otherwise stay open).
     error.value = 'Nie udało się zalogować. Spróbuj ponownie.'
   } finally {
     loading.value = false

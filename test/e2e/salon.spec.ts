@@ -12,6 +12,13 @@ test('the salon page is server-rendered with the active offer', async ({ page, r
   await expect(page.getByText('9 usług')).toBeVisible()
 })
 
+test('the salon page server-renders only active employees', async ({ request }) => {
+  const html = await (await request.get('/')).text()
+  expect(html).toContain('Oliver Bennett')
+  expect(html).toContain('Senior barber')
+  expect(html).not.toContain('Ivy Brooks')
+})
+
 test('searching services ignores Polish characters and can be cleared', async ({ page }) => {
   await page.goto('/')
   const search = page.getByRole('searchbox', { name: 'Szukaj usługi po nazwie' })

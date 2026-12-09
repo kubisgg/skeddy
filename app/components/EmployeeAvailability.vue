@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { Employee, OpeningHours, Weekday } from '~/composables/useSalonOffer'
+import type { PublicEmployee } from '~~/server/utils/employees'
 
-const props = defineProps<{ employee: Employee, openingHours: OpeningHours[] }>()
+const props = defineProps<{ employee: PublicEmployee }>()
 
 const DAYS_AHEAD = 28
 const SALON_TIME_ZONE = 'Europe/Warsaw'
-const WEEKDAYS: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const WEEKDAY_SHORT = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd']
 
 const todayFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: SALON_TIME_ZONE })
@@ -26,10 +25,12 @@ const days = computed<Day[]>(() => {
   const [year, month, day] = todayFormatter.format(new Date()).split('-').map(Number) as [number, number, number]
   return Array.from({ length: DAYS_AHEAD }, (_, offset) => {
     const date = new Date(Date.UTC(year, month - 1, day + offset))
-    const weekdayIndex = (date.getUTCDay() + 6) % 7
-    const salonHours = props.openingHours[weekdayIndex]?.hours ?? null
-    const works = props.employee.workDays.includes(WEEKDAYS[weekdayIndex]!)
-    const hours = works ? salonHours : null
+    const isoDate = date.toISOString().slice(0, 10)
+    const weekday = (date.getUTCDay() + 6) % 7
+    // A schedule override replaces the weekly hours for its date; one without times is a day off.
+    const times = props.employee.schedule_overrides.find(entry => entry.date === isoDate)
+      ?? props.employee.work_hours.find(entry => entry.weekday === weekday)
+    const hours = times?.start_time && times.end_time ? `${times.start_time}–${times.end_time}` : null
     return {
       date,
       dayOfMonth: date.getUTCDate(),
@@ -60,7 +61,7 @@ const availableCount = computed(() => days.value.filter(day => day.hours).length
     <template #content>
       <div class="w-72 p-4">
         <p class="font-bold text-highlighted">
-          {{ employee.name }}
+          {{ employee.name }} {{ employee.last_name }}
         </p>
         <p class="text-sm text-muted">
           {{ rangeLabel }} · dostępny {{ availableCount }} z {{ DAYS_AHEAD }} dni

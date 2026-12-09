@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { expect, test } from './fixtures.ts'
-import { admin, logIn, password, signInWithApi, user } from './accounts.ts'
+import { admin, employee, inactiveEmployee, logIn, password, signInWithApi } from './accounts.ts'
 
 test.describe('login page', () => {
   test.beforeEach(async ({ page }) => {
@@ -35,11 +35,12 @@ test.describe('login page', () => {
     await expect(page.getByRole('button', { name: 'Zaloguj się' })).toBeEnabled()
   })
 
-  test('signs a non-admin account out again', async ({ page }) => {
-    await logIn(page, user.email)
-    await expect(page.getByRole('alert')).toHaveText('To konto nie ma dostępu do panelu')
-    const session = await page.request.get('/api/auth/get-session')
-    expect(await session.json()).toBeNull()
+  test('says that a deactivated account is inactive only after the correct password', async ({ page }) => {
+    await logIn(page, inactiveEmployee.email, 'wrong-password')
+    await expect(page.getByRole('alert')).toHaveText('Nieprawidłowy email lub hasło')
+    await logIn(page, inactiveEmployee.email)
+    await expect(page.getByRole('alert')).toHaveText('Konto jest nieaktywne. Skontaktuj się z właścicielem salonu.')
+    await expect(page).toHaveURL('/login')
   })
 })
 
@@ -73,17 +74,22 @@ test.describe('panel', () => {
     await expect(page).toHaveURL('/panel')
   })
 
-  test('a signed-in non-admin gets a 403 page', async ({ page }) => {
-    await signInWithApi(page, user.email)
-    await page.goto('/panel')
+  test('an employee without permissions sees an empty panel and no employee management', async ({ page }) => {
+    await page.goto('/login')
+    await logIn(page, employee.email)
+    await expect(page).toHaveURL('/panel')
+    await expect(page.getByText('Na razie nic tu nie ma')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Pracownicy' })).toHaveCount(0)
+
+    await page.goto('/panel/employees')
     await expect(page.getByText('403')).toBeVisible()
     await expect(page.getByText('Access denied')).toBeVisible()
   })
 
-  test('a signed-in non-admin can still open the login page', async ({ page }) => {
-    await signInWithApi(page, user.email)
-    await page.goto('/login')
-    await expect(page).toHaveURL('/login')
+  test('the panel API refuses an employee without the admin role', async ({ page }) => {
+    await signInWithApi(page, employee.email)
+    expect((await page.request.get('/api/panel/employees')).status()).toBe(403)
+    expect((await page.request.get('/api/panel/me')).status()).toBe(200)
   })
 
   test('shows a 503 page when the session cannot be checked', async ({ page }) => {

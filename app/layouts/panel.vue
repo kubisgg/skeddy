@@ -1,31 +1,36 @@
 <script setup lang="ts">
+import type { NavigationMenuItem } from '@nuxt/ui'
+
 const session = authClient.useSession()
+const access = usePanelAccess()
 
-const toast = useToast()
-
-async function logOut() {
-  try {
-    await signOut()
-  } catch {
-    toast.add({ title: 'Nie udało się wylogować. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
-    return
+const navigation = computed(() => {
+  // "Moje wizyty" and "Mój grafik" join the personal links with issues #5 and #8.
+  const personal: NavigationMenuItem[] = []
+  const salon: NavigationMenuItem[] = []
+  if (access.value?.isAdmin) {
+    salon.push({ label: 'Pracownicy', icon: 'i-lucide-users', to: '/panel/employees' })
   }
-  await navigateTo('/login')
-}
+  return panelNavigation(personal, salon)
+})
 </script>
 
 <template>
   <UDashboardGroup>
+    <UDashboardSidebar>
+      <template #header>
+        <NuxtLink to="/" class="text-2xl font-extrabold tracking-tighter text-primary">skeddy</NuxtLink>
+      </template>
+
+      <UNavigationMenu :items="navigation" orientation="vertical" />
+    </UDashboardSidebar>
+
     <UDashboardPanel>
       <template #header>
-        <UDashboardNavbar :toggle="false">
-          <template #title>
-            <NuxtLink to="/" class="text-2xl font-extrabold tracking-tighter text-primary">skeddy</NuxtLink>
-          </template>
-
+        <UDashboardNavbar>
           <template #right>
             <span class="hidden text-sm text-muted sm:inline">{{ session.data?.user.name }} {{ session.data?.user.last_name }}</span>
-            <UButton label="Wyloguj" icon="i-lucide-log-out" color="neutral" variant="outline" @click="logOut" />
+            <LogoutButton />
           </template>
         </UDashboardNavbar>
       </template>

@@ -3,14 +3,12 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginForm from '~/components/LoginForm.vue'
 
-const { signInEmail, signOut, navigateTo } = vi.hoisted(() => ({
+const { signInEmail, navigateTo } = vi.hoisted(() => ({
   signInEmail: vi.fn(),
-  signOut: vi.fn(),
   navigateTo: vi.fn()
 }))
 
 mockNuxtImport('authClient', () => ({ signIn: { email: signInEmail } }))
-mockNuxtImport('signOut', () => signOut)
 mockNuxtImport('navigateTo', () => navigateTo)
 
 function signedIn(role: string) {
@@ -32,17 +30,15 @@ function alertText(wrapper: Awaited<ReturnType<typeof submit>>) {
 
 beforeEach(() => {
   signInEmail.mockReset()
-  signOut.mockReset()
   navigateTo.mockReset()
 })
 
 describe('LoginForm', () => {
-  it('signs an admin in with the typed credentials and opens the panel', async () => {
-    signInEmail.mockResolvedValue(signedIn('admin'))
+  it.each(['admin', 'user'])('signs a %s in with the typed credentials and opens the panel', async (role) => {
+    signInEmail.mockResolvedValue(signedIn(role))
     const wrapper = await submit('ola@skeddy.test', 'secret-pass')
     expect(signInEmail).toHaveBeenCalledWith({ email: 'ola@skeddy.test', password: 'secret-pass' })
     expect(navigateTo).toHaveBeenCalledWith('/panel')
-    expect(signOut).not.toHaveBeenCalled()
     expect(alertText(wrapper)).toBeNull()
   })
 
@@ -71,20 +67,10 @@ describe('LoginForm', () => {
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 
-  it('signs a non-admin account out again and says it has no access', async () => {
-    signInEmail.mockResolvedValue(signedIn('user'))
-    signOut.mockResolvedValue(undefined)
+  it('says that a deactivated account is inactive', async () => {
+    signInEmail.mockResolvedValue({ data: null, error: { status: 403, code: 'BANNED_USER', message: 'This account is inactive. Contact the salon owner.' } })
     const wrapper = await submit()
-    expect(signOut).toHaveBeenCalledOnce()
-    expect(navigateTo).not.toHaveBeenCalled()
-    expect(alertText(wrapper)).toBe('To konto nie ma dostępu do panelu')
-  })
-
-  it('reports a failure when the non-admin session cannot be closed', async () => {
-    signInEmail.mockResolvedValue(signedIn('user'))
-    signOut.mockRejectedValue(new Error('Sign-out failed with status 500'))
-    const wrapper = await submit()
-    expect(alertText(wrapper)).toBe('Nie udało się zalogować. Spróbuj ponownie.')
+    expect(alertText(wrapper)).toBe('Konto jest nieaktywne. Skontaktuj się z właścicielem salonu.')
     expect(navigateTo).not.toHaveBeenCalled()
   })
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Employee, OpeningHours } from '~/composables/useSalonOffer'
+import type { PublicEmployee } from '~~/server/utils/employees'
 
-defineProps<{ employees: Employee[], openingHours: OpeningHours[] }>()
+defineProps<{ employees: PublicEmployee[], error?: boolean }>()
 </script>
 
 <template>
@@ -12,26 +12,30 @@ defineProps<{ employees: Employee[], openingHours: OpeningHours[] }>()
 
     <ul v-if="employees.length" class="divide-y divide-accented">
       <li v-for="employee in employees" :key="employee.id" class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-        <UAvatar :alt="employee.name" size="lg" />
+        <UAvatar :alt="`${employee.name} ${employee.last_name}`" size="lg" />
         <div class="min-w-0 flex-1">
           <h3 class="font-medium leading-snug text-highlighted">
-            {{ employee.name }}
+            {{ employee.name }} {{ employee.last_name }}
           </h3>
           <p class="text-sm text-muted">
-            {{ employee.role }}
+            {{ employee.job_title }}
           </p>
-          <StarRating :average="employee.rating.average" :count="employee.rating.count" class="mt-1" />
+          <StarRating :average="employee.rating_average" :count="employee.rating_count" class="mt-1" />
           <ul v-if="employee.categories.length" class="mt-1.5 flex flex-wrap gap-1" aria-label="Kategorie">
             <li v-for="category in employee.categories" :key="category">
               <UBadge :label="category" color="neutral" variant="outline" size="sm" />
             </li>
           </ul>
           <div class="mt-2.5">
-            <EmployeeAvailability :employee="employee" :opening-hours="openingHours" />
+            <EmployeeAvailability :employee="employee" />
           </div>
         </div>
       </li>
     </ul>
+
+    <p v-else-if="error" class="text-muted" role="alert">
+      Nie udało się wczytać pracowników. Odśwież stronę.
+    </p>
 
     <p v-else class="text-muted">
       Ten salon nie ma jeszcze dodanych pracowników.
