@@ -4,7 +4,6 @@ import { Writable } from 'node:stream'
 import { parseArgs } from 'node:util'
 import { emailProblem, minPasswordLength, passwordProblem } from '../shared/utils/account-rules.ts'
 
-
 const { values } = parseArgs({
   options: {
     'email': { type: 'string' },
@@ -86,7 +85,7 @@ const email = values.email?.trim() ?? await askUntilValid(() => ask('Email: '), 
 const name = values['first-name']?.trim() ?? await askUntilValid(() => ask('First name: '), validateRequired('First name'))
 const last_name = values['last-name']?.trim() ?? await askUntilValid(() => ask('Last name: '), validateRequired('Last name'))
 
-let password = ''
+let password: string
 for (;;) {
   password = await askUntilValid(
     () => askHidden(`Password (min. ${minPasswordLength} characters): `),
