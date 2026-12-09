@@ -2,6 +2,7 @@ import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { admin } from 'better-auth/plugins'
+import { eq } from 'drizzle-orm'
 import * as schema from '../database/schema.ts'
 import { lastNameProblem, maxPasswordLength, minPasswordLength, passwordProblem } from '../../shared/utils/account-rules.ts'
 import { trustedIpHeaders } from './auth-ip.ts'
@@ -31,7 +32,9 @@ export const auth = betterAuth({
     // `name` holds the first name.
     additionalFields: {
       // input: false keeps it out of the self-service updateUser endpoint; admins set it via the admin plugin.
-      last_name: { type: 'string', required: true, input: false }
+      last_name: { type: 'string', required: true, input: false },
+      // Set when the owner creates the account or resets its password; cleared by a successful change-password.
+      must_change_password: { type: 'boolean', required: false, defaultValue: false, input: false }
     }
   },
   hooks: {
@@ -42,9 +45,19 @@ export const auth = betterAuth({
         problem = passwordProblem(String(ctx.body?.password ?? '')) ?? lastNameProblem(ctx.body?.data?.last_name)
       } else if (ctx.path === '/admin/update-user' && ctx.body?.data && 'last_name' in ctx.body.data) {
         problem = lastNameProblem(ctx.body.data.last_name)
+      } else if (ctx.path === '/change-password' && ctx.body?.newPassword === ctx.body?.currentPassword) {
+        // Otherwise the forced change could keep the password the owner has seen.
+        problem = 'The new password must differ from the current one.'
       }
       if (problem) {
         throw new APIError('BAD_REQUEST', { message: problem })
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      const returned = ctx.context.returned
+      if (ctx.path === '/change-password' && !(returned instanceof APIError)) {
+        const { user } = returned as { user: { id: string } }
+        useDb().update(schema.user).set({ must_change_password: false }).where(eq(schema.user.id, user.id)).run()
       }
     })
   },
@@ -61,5 +74,8 @@ export const auth = betterAuth({
       }
     }
   },
-  plugins: [admin()]
+  plugins: [admin({
+    // Checked only when a session is created, i.e. after a correct password, so it does not reveal which accounts exist.
+    bannedUserMessage: 'This account is inactive. Contact the salon owner.'
+  })]
 })
