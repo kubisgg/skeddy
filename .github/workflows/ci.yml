@@ -9,22 +9,16 @@ on:
   pull_request:
 
 concurrency:
-  # A new commit cancels the older run of the same pull request. Pushes to main each get their own
-  # group, since a shared one would drop a queued push and leave its changes untested.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-  cancel-in-progress: true
+  # A new commit cancels the older run of the same pull request. Pushes to main are never cancelled,
+  # so every merged change gets its own run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  plan:
+  changes:
     runs-on: ubuntu-latest
 
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
-
     outputs:
-      passed-on-pr: ${{ steps.pr.outputs.passed }}
       e2e: ${{ steps.paths.outputs.e2e }}
 
     steps:
@@ -53,64 +47,7 @@ jobs:
             *) echo "No diff base; running browser tests."; echo e2e=true >> "$GITHUB_OUTPUT" ;;
           esac
 
-      # The checkout of a pull request is GitHub's merge of the PR into main at that moment, so this is
-      # the exact set of files the run tests. A later push to main compares itself with it.
-      - name: Record the tested files
-        if: github.event_name == 'pull_request'
-        run: git rev-parse 'HEAD^{tree}' > tested-tree
-
-      - name: Upload the tested files record
-        if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: tested-tree
-          path: tested-tree
-          retention-days: 7
-
-      # A push to main is skipped only when the newest run of a merged pull request passed on exactly
-      # these files, including the browser tests whenever the push reaches them. Anything else, such as
-      # a pull request that was tested against a main that has changed since, runs everything.
-      - name: Find a passed pull request run with the same files
-        id: pr
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          E2E: ${{ steps.paths.outputs.e2e }}
-        # An API error or an expired record only means a full run, never a failed one.
-        run: |
-          tree=$(git rev-parse "$SHA^{tree}")
-          numbers=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | select(.merged_at != null and .base.ref == "main") | .number') || numbers=
-          for number in $numbers; do
-            head=$(gh api "repos/$REPO/pulls/$number" --jq .head.sha) || continue
-            # Only the newest run counts, so a later failure on the same commit is not hidden by an older pass.
-            run=$(gh run list --repo "$REPO" --workflow ci.yml --event pull_request --commit "$head" --limit 1 --json databaseId,status,conclusion --jq '.[0] | select(.status == "completed" and .conclusion == "success") | .databaseId') || run=
-            if [ -z "$run" ]; then
-              echo "PR #$number has no passed run for $head."
-              continue
-            fi
-            record=$(mktemp -d)
-            if ! gh run download "$run" --repo "$REPO" --name tested-tree --dir "$record" || [ "$(cat "$record/tested-tree")" != "$tree" ]; then
-              echo "PR #$number run $run did not test these files."
-              continue
-            fi
-            if [ "$E2E" = true ]; then
-              e2e=$(gh run view "$run" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "e2e") | .conclusion') || e2e=
-              if [ "$e2e" != success ]; then
-                echo "PR #$number run $run skipped the browser tests this push needs."
-                continue
-              fi
-            fi
-            echo "Same files passed on PR #$number: https://github.com/$REPO/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo passed=true >> "$GITHUB_OUTPUT"
-            exit 0
-          done
-          echo passed=false >> "$GITHUB_OUTPUT"
-
   check:
-    needs: plan
-    if: needs.plan.outputs.passed-on-pr != 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -141,8 +78,8 @@ jobs:
         run: pnpm build
 
   e2e:
-    needs: plan
-    if: needs.plan.outputs.passed-on-pr != 'true' && needs.plan.outputs.e2e == 'true'
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
 
     steps:

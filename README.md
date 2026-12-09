@@ -47,4 +47,4 @@ Przed pierwszym `pnpm test:e2e` zainstaluj przeglądarki: `pnpm exec playwright 
 
 Skrypty z `scripts/` testy uruchamiają jako osobne procesy, tak jak `pnpm db:reset`, więc nie wchodzą do raportu pokrycia.
 
-CI uruchamia to samo na każdym PR i po pushu do `main`. Playwright startuje tylko wtedy, gdy zmiana dotyka kodu aplikacji, testów E2E albo zależności. Push do `main`, który daje dokładnie te same pliki co ostatni zielony przebieg PR-a, nie uruchamia testów drugi raz.
+CI uruchamia to samo na każdym PR i po pushu do `main`. Playwright startuje tylko wtedy, gdy zmiana dotyka kodu aplikacji, testów E2E albo zależności.
