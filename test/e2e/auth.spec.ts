@@ -123,3 +123,15 @@ test('limits repeated sign-in attempts from one address', async ({ request }) =>
   }
   expect(statuses).toEqual([401, 401, 401, 429])
 })
+
+test('does not let a spoofed X-Forwarded-For reset the sign-in limit', async ({ request }) => {
+  const statuses = []
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const response = await request.post('/api/auth/sign-in/email', {
+      data: { email: admin.email, password: 'wrong-password' },
+      headers: { 'x-forwarded-for': `203.0.113.${attempt}` }
+    })
+    statuses.push(response.status())
+  }
+  expect(statuses).toEqual([401, 401, 401, 429])
+})

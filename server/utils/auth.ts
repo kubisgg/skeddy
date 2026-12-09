@@ -7,10 +7,28 @@ import { lastNameProblem, maxPasswordLength, minPasswordLength, passwordProblem 
 import { requireAuthSecret } from './auth-secret.ts'
 import { useDb } from './db.ts'
 
+/** Returns the single proxy header named in TRUSTED_IP_HEADER, or an empty list so client-supplied headers are ignored. */
+export function trustedIpHeaders() {
+  const header = process.env.TRUSTED_IP_HEADER?.trim().toLowerCase()
+  if (!header) {
+    return []
+  }
+  if (!/^[a-z0-9-]+$/.test(header)) {
+    throw new Error('TRUSTED_IP_HEADER must be a single HTTP header name (for example cf-connecting-ip or x-real-ip).')
+  }
+  return [header]
+}
+
 export const auth = betterAuth({
   // Without it Better Auth signs sessions and tokens with a public fallback secret in development.
   secret: requireAuthSecret(),
   database: drizzleAdapter(useDb(), { provider: 'sqlite', schema }),
+  advanced: {
+    ipAddress: {
+      // Better Auth defaults to X-Forwarded-For, which any client can spoof without a trusted reverse proxy.
+      ipAddressHeaders: trustedIpHeaders()
+    }
+  },
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,

@@ -35,7 +35,9 @@ export default defineConfig({
       NITRO_PORT: String(port),
       // Production deploys set it; without it the build issues __Secure- cookies, which WebKit drops on plain HTTP.
       BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
-      BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth'
+      BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
+      // Dedicated header for parallel test isolation; keeps X-Forwarded-For untrusted.
+      TRUSTED_IP_HEADER: 'x-e2e-client-ip'
     },
     // SIGTERM instead of the default SIGKILL lets the launcher delete its database.
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }
