@@ -51,7 +51,7 @@ describe('panel middleware', () => {
     await expect(panelMiddleware(to('/panel/employees'), to('/'))).resolves.toBe('redirect:/login')
   })
 
-  it.each(['/panel', '/panel/employees'])('keeps an account that must change its password on the password page instead of %s', async (path) => {
+  it.each(['/panel', '/panel/employees', '/Panel/Employees'])('keeps an account that must change its password on the password page instead of %s', async (path) => {
     getSession.mockResolvedValue(session({ must_change_password: true }))
     await expect(panelMiddleware(to(path), to('/'))).resolves.toBe('redirect:/panel/password-required')
     expect(fetchMe).not.toHaveBeenCalled()

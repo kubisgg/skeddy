@@ -3,8 +3,8 @@ const passwordPage = '/panel/password-required'
 // Guards every /panel page, so a new page cannot forget the session check or the forced password change.
 // fatal: true shows the error page on in-app navigation too; without it the navigation is silently cancelled.
 export default defineNuxtRouteMiddleware(async (to) => {
-  // The router also matches paths with a trailing slash.
-  const path = to.path.replace(/\/$/, '')
+  // The router also matches paths with another letter case or a trailing slash.
+  const path = to.path.toLowerCase().replace(/\/$/, '')
   if (path !== '/panel' && !path.startsWith('/panel/')) {
     return
   }
