@@ -13,7 +13,7 @@ pnpm install
 cp .env.example .env
 ```
 
-W `.env` wpisz `BETTER_AUTH_SECRET`, np. wynik `openssl rand -base64 32`. `BETTER_AUTH_URL` zostaw puste w dev; przy uruchamianiu zbudowanego serwera (`pnpm build`) jest wymagane i musi zawierać publiczny origin aplikacji z protokołem (`https://...` lub `http://...`). `TRUSTED_IP_HEADER` ustaw tylko za reverse proxy, które nadpisuje ten jeden nagłówek pojedynczym adresem klienta (np. `cf-connecting-ip`, `x-real-ip` albo `x-forwarded-for`, jeśli proxy go nadpisuje, a nie dopisuje do listy); bez tej zmiennej serwer ignoruje nagłówki z IP od klienta.
+W `.env` wpisz `BETTER_AUTH_SECRET`, np. wynik `openssl rand -base64 32`. `BETTER_AUTH_URL` zostaw puste w dev; przy uruchamianiu zbudowanego serwera (`pnpm build`) jest wymagane i musi zawierać publiczny origin aplikacji z protokołem (`https://...` lub `http://...`). `TRUSTED_IP_HEADER` ustaw za reverse proxy, które nadpisuje ten jeden nagłówek pojedynczym adresem klienta (np. `cf-connecting-ip`, `x-real-ip` albo `x-forwarded-for`, jeśli proxy go nadpisuje, a nie dopisuje do listy); bez tej zmiennej serwer bierze adres z bezpośredniego połączenia TCP (za proxy będzie to adres samego proxy, więc wszyscy użytkownicy dzielą wtedy jeden limit) i ignoruje nagłówki z IP od klienta.
 
 ```sh
 pnpm db:reset   # tworzy bazę data/skeddy.sqlite i konta testowe
