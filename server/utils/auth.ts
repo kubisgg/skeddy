@@ -5,6 +5,7 @@ import { admin } from 'better-auth/plugins'
 import * as schema from '../database/schema.ts'
 import { lastNameProblem, maxPasswordLength, minPasswordLength, passwordProblem } from '../../shared/utils/account-rules.ts'
 import { requireAuthSecret } from './auth-secret.ts'
+import { resolveAuthUrl } from './auth-url.ts'
 import { useDb } from './db.ts'
 
 /** Returns the single proxy header named in TRUSTED_IP_HEADER, or an empty list so client-supplied headers are ignored. */
@@ -22,6 +23,8 @@ export function trustedIpHeaders() {
 export const auth = betterAuth({
   // Without it Better Auth signs sessions and tokens with a public fallback secret in development.
   secret: requireAuthSecret(),
+  // Without it in production Better Auth defaults to __Secure- cookies, which browsers drop over plain HTTP.
+  baseURL: resolveAuthUrl(),
   database: drizzleAdapter(useDb(), { provider: 'sqlite', schema }),
   advanced: {
     ipAddress: {
