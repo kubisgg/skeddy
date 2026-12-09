@@ -17,6 +17,11 @@ export default defineNuxtConfig({
   ui: {
     colorMode: false
   },
+  typescript: {
+    nodeTsConfig: {
+      include: ['../scripts/**/*', '../test/unit/**/*', '../test/e2e/**/*', '../vitest.config.ts', '../playwright.config.ts']
+    }
+  },
   icon: {
     clientBundle: { scan: true }
   }

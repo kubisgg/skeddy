@@ -25,3 +25,8 @@ logs
 
 # Local database
 /data
+
+# Test outputs
+/coverage
+/test-results
+/playwright-report
