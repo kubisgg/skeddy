@@ -461,8 +461,10 @@ describe('public employees', () => {
     expect(employees.findActiveEmployee('missing')).toBeUndefined()
   })
 
-  it('rejects times that end before they start', () => {
-    const user = db.select().from(schema.employee).get()!
+  it('rejects times that end before they start', async () => {
+    const { headers } = await adminHeaders()
+    const { employee } = await createEmployee(headers)
+    const user = { user_id: employee.id }
     expect(() => db.insert(schema.work_hours).values({ employee_id: user.user_id, weekday: 6, start_time: '18:00', end_time: '10:00' }).run()).toThrow(/CHECK constraint failed/)
     expect(() => db.insert(schema.work_hours).values({ employee_id: user.user_id, weekday: 7, start_time: '10:00', end_time: '18:00' }).run()).toThrow(/CHECK constraint failed/)
     expect(() => db.insert(schema.schedule_override).values({ employee_id: user.user_id, date: '2030-01-01', start_time: '10:00', end_time: null }).run()).toThrow(/CHECK constraint failed/)
