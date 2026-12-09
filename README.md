@@ -42,6 +42,8 @@ Po pobraniu zmian w schemacie od innej osoby odpal `pnpm db:reset`. Serwer sam o
 | `pnpm test:coverage` | To samo z pokryciem kodu z `app/`, `server/` i `shared/`; pliki `.ts` muszą mieć 100% pokrycia, komponenty `.vue` są tylko w raporcie |
 | `pnpm test:e2e` | Buduje aplikację i uruchamia testy Playwright (`test/e2e`) w Chromium, Firefoksie i WebKicie |
 | `pnpm typecheck` | Sprawdza typy w aplikacji, testach i skryptach |
+| `pnpm lint` | ESLint z konfiguracją Nuxta; `pnpm lint --fix` poprawia styl |
+| `pnpm knip` | Szuka nieużywanych plików, eksportów i zależności |
 
 Przed pierwszym `pnpm test:e2e` zainstaluj przeglądarki: `pnpm exec playwright install chromium firefox webkit`. Każde uruchomienie testów E2E ma własną bazę w katalogu tymczasowym, więc nie rusza `data/skeddy.sqlite`. Port 3210 musi być wolny.
 

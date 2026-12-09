@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Used by name rather than imported: Nuxt Icon bundles `i-lucide-*` icons, `devtools: { enabled }`
+  // loads Nuxt DevTools, and `nuxt typecheck` runs vue-tsc.
+  "ignoreDependencies": ["@iconify-json/lucide", "@nuxt/devtools", "vue-tsc"]
+}

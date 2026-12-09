@@ -8,7 +8,7 @@ export interface Service {
   active: boolean
 }
 
-export type EmployeeCategory = 'Włosy' | 'Broda' | 'Farbowanie'
+type EmployeeCategory = 'Włosy' | 'Broda' | 'Farbowanie'
 
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 
