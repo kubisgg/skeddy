@@ -43,7 +43,7 @@ Po pobraniu zmian w schemacie od innej osoby odpal `pnpm db:reset`. Serwer sam o
 | `pnpm test:e2e` | Buduje aplikację i uruchamia testy Playwright (`test/e2e`) w Chromium, Firefoksie i WebKicie |
 | `pnpm typecheck` | Sprawdza typy w aplikacji, testach i skryptach |
 
-Przed pierwszym `pnpm test:e2e` zainstaluj przeglądarki: `pnpm exec playwright install chromium firefox webkit`. Testy E2E mają własną bazę w `.e2e/`, więc nie ruszają `data/skeddy.sqlite`. Port 3210 musi być wolny.
+Przed pierwszym `pnpm test:e2e` zainstaluj przeglądarki: `pnpm exec playwright install chromium firefox webkit`. Każde uruchomienie testów E2E ma własną bazę w katalogu tymczasowym, więc nie rusza `data/skeddy.sqlite`. Port 3210 musi być wolny.
 
 Skrypty z `scripts/` testy uruchamiają jako osobne procesy, tak jak `pnpm db:reset`, więc nie wchodzą do raportu pokrycia.
 

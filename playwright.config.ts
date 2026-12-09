@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 const port = 3210
@@ -23,7 +22,7 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport } }
   ],
-  // Runs the production build from `pnpm build` against a freshly seeded database.
+  // Runs the production build from `pnpm build` against a freshly seeded database (see test/e2e/start-server.ts).
   webServer: {
     command: 'node test/e2e/start-server.ts',
     url: `http://127.0.0.1:${port}`,
@@ -36,8 +35,9 @@ export default defineConfig({
       NITRO_PORT: String(port),
       // Production deploys set it; without it the build issues __Secure- cookies, which WebKit drops on plain HTTP.
       BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
-      BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
-      DATABASE_PATH: resolve('.e2e/skeddy.sqlite')
-    }
+      BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth'
+    },
+    // SIGTERM instead of the default SIGKILL lets the launcher delete its database.
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }
   }
 })
