@@ -1,13 +1,14 @@
 import { test as base } from '@playwright/test'
 
-// The production build rate-limits sign-in to 3 attempts per 10 seconds per client IP, which Better Auth
-// reads from X-Forwarded-For. A unique address per test keeps parallel tests out of each other's limit.
+// The production build rate-limits sign-in to 3 attempts per 10 seconds per client IP.
+// playwright.config.ts sets TRUSTED_IP_HEADER=x-e2e-client-ip so parallel tests get isolated buckets
+// while X-Forwarded-For remains untrusted.
 let counter = 0
 
 export const test = base.extend({
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use, testInfo) => {
     const id = testInfo.workerIndex * 1000 + ++counter
-    await use({ ...extraHTTPHeaders, 'x-forwarded-for': `10.${testInfo.parallelIndex}.${Math.floor(id / 256) % 256}.${id % 256}` })
+    await use({ ...extraHTTPHeaders, 'x-e2e-client-ip': `10.${testInfo.parallelIndex}.${Math.floor(id / 256) % 256}.${id % 256}` })
   }
 })
 

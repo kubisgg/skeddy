@@ -3,6 +3,7 @@ import { testOrigin, useAuthEnv } from './support/env.ts'
 
 const password = 'correct-horse-1'
 let auth: typeof import('../../server/utils/auth.ts').auth
+let trustedIpHeaders: typeof import('../../server/utils/auth.ts').trustedIpHeaders
 let db: ReturnType<typeof import('../../server/utils/db.ts').useDb>
 
 beforeAll(async () => {
@@ -10,7 +11,8 @@ beforeAll(async () => {
   // Better Auth skips its origin check under NODE_ENV=test or TEST, and reads NODE_ENV once on import.
   vi.stubEnv('NODE_ENV', 'development')
   vi.stubEnv('TEST', '')
-  ;({ auth } = await import('../../server/utils/auth.ts'))
+  vi.stubEnv('TRUSTED_IP_HEADER', undefined)
+  ;({ auth, trustedIpHeaders } = await import('../../server/utils/auth.ts'))
   db = (await import('../../server/utils/db.ts')).useDb()
   vi.unstubAllEnvs()
 })
@@ -99,6 +101,27 @@ describe('public endpoints', () => {
     const user = await createUser('admin')
     const response = await post('/sign-in/email', { email: user.email, password }, { origin: 'https://evil.example' })
     expect(response.status).toBe(403)
+  })
+})
+
+describe('trustedIpHeaders', () => {
+  it.each([undefined, '', '   '])('ignores client IP headers when TRUSTED_IP_HEADER is %j', (value) => {
+    vi.stubEnv('TRUSTED_IP_HEADER', value)
+    expect(trustedIpHeaders()).toEqual([])
+  })
+
+  it('returns the trimmed lowercase header name when configured', () => {
+    vi.stubEnv('TRUSTED_IP_HEADER', '  CF-Connecting-IP  ')
+    expect(trustedIpHeaders()).toEqual(['cf-connecting-ip'])
+  })
+
+  it.each(['cf-connecting-ip,x-real-ip', 'x real ip'])('rejects %j because only one header name is supported', (value) => {
+    vi.stubEnv('TRUSTED_IP_HEADER', value)
+    expect(() => trustedIpHeaders()).toThrow('TRUSTED_IP_HEADER must be a single HTTP header name')
+  })
+
+  it('configures Better Auth with no trusted IP headers by default', () => {
+    expect(auth.options.advanced?.ipAddress?.ipAddressHeaders).toEqual([])
   })
 })
 
