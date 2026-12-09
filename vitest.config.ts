@@ -28,12 +28,9 @@ export default defineConfig({
       provider: 'v8',
       include: ['app/**/*.{ts,vue}', 'server/**/*.ts', 'shared/**/*.ts'],
       reporter: ['text', 'html'],
+      // Logic lives in .ts files and must stay fully covered. Components are only reported, because
+      // the browser tests already check what they render.
       thresholds: {
-        'statements': 100,
-        'functions': 100,
-        'lines': 100,
-        // Compiled .vue files carry branches no test can reach, such as the template fallback for
-        // auto-imported helpers and the definePageMeta macro, so their branches are not held to 100%.
         '{app,server,shared}/**/*.ts': { 100: true }
       }
     }
