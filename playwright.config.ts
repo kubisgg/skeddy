@@ -33,7 +33,7 @@ export default defineConfig({
       // Nitro prefers the NITRO_ variables over HOST and PORT, so these win over anything inherited.
       NITRO_HOST: '127.0.0.1',
       NITRO_PORT: String(port),
-      // Required by the production build so Better Auth derives the Secure cookie flag from this HTTP origin.
+      // Required when starting the built server so Better Auth derives the Secure cookie flag from this HTTP origin.
       BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
       BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
       // Dedicated header for parallel test isolation; keeps X-Forwarded-For untrusted.
