@@ -88,6 +88,19 @@ describe('employees page', () => {
     expect(wrapper.findComponent({ name: 'OneTimePasswordModal' }).exists()).toBe(false)
   })
 
+  it('keeps the form open while it saves', async () => {
+    const wrapper = await mountPage()
+    button('Dodaj pracownika').click()
+    await settle()
+    wrapper.findComponent({ name: 'EmployeeForm' }).vm.$emit('update:saving', true)
+    await settle()
+    const close = document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label]')!
+    expect(close.disabled).toBe(true)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await settle()
+    expect(document.body.textContent).toContain('Nowy pracownik')
+  })
+
   it('confirms a saved edit with a toast and no password', async () => {
     const wrapper = await mountPage()
     ;(wrapper.findAll('button').find(candidate => candidate.attributes('aria-label') === 'Edytuj: Ola Nowak')!.element as HTMLButtonElement).click()

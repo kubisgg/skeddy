@@ -40,7 +40,9 @@ const state = reactive<EmployeeInput>({
 
 const categoryItems = computed(() => props.categories.map(category => ({ label: category.name, value: category.id })))
 const form = useTemplateRef('form')
-const saving = ref(false)
+// The page keeps the modal open while saving: once the form unmounts, a late response, and the new password
+// in it, can no longer reach the page.
+const saving = defineModel<boolean>('saving', { default: false })
 const confirmingDeactivation = ref(false)
 const toast = useToast()
 
@@ -120,9 +122,9 @@ const deactivationDescription = computed(() => props.employee?.is_admin
     </UFormField>
 
     <div class="flex flex-wrap items-center gap-2 border-t border-default pt-4">
-      <UButton v-if="employee && !isSelf" label="Zresetuj hasło" icon="i-lucide-key-round" color="neutral" variant="ghost" @click="emit('resetPassword')" />
+      <UButton v-if="employee && !isSelf" label="Zresetuj hasło" icon="i-lucide-key-round" color="neutral" variant="ghost" :disabled="saving" @click="emit('resetPassword')" />
       <div class="ml-auto flex gap-2">
-        <UButton label="Anuluj" color="neutral" variant="outline" @click="emit('cancel')" />
+        <UButton label="Anuluj" color="neutral" variant="outline" :disabled="saving" @click="emit('cancel')" />
         <UButton type="submit" :label="employee ? 'Zapisz' : 'Dodaj pracownika'" :loading="saving" />
       </div>
     </div>

@@ -24,6 +24,14 @@ const editing = ref<PanelEmployee | null>(null)
 const formOpen = ref(false)
 // Bumped on every open, so the form starts from fresh values even for the same employee.
 const formKey = ref(0)
+const formSaving = ref(false)
+// Also blocks Escape and clicks outside: the open dialog does not pick up a change of `dismissible`.
+const formModalOpen = computed({
+  get: () => formOpen.value,
+  set: (open) => {
+    if (open || !formSaving.value) formOpen.value = open
+  }
+})
 
 function openForm(employee: PanelEmployee | null) {
   editing.value = employee
@@ -107,10 +115,11 @@ async function resetPassword() {
       </template>
     </UTable>
 
-    <UModal v-model:open="formOpen" :title="editing ? `Edycja: ${fullName(editing)}` : 'Nowy pracownik'">
+    <UModal v-model:open="formModalOpen" :close="{ disabled: formSaving }" :title="editing ? `Edycja: ${fullName(editing)}` : 'Nowy pracownik'">
       <template #body>
         <EmployeeForm
           :key="formKey"
+          v-model:saving="formSaving"
           :employee="editing ?? undefined"
           :categories="categories"
           :is-self="editing?.id === session.data?.user.id"

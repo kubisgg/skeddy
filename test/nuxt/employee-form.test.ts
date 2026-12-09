@@ -63,6 +63,24 @@ async function submit(wrapper: Awaited<ReturnType<typeof mountForm>>) {
 }
 
 describe('EmployeeForm', () => {
+  // The page keeps the modal open meanwhile; cancelling would unmount the form and lose the response.
+  it('cannot be cancelled while saving', async () => {
+    let respond!: (value: PanelEmployee) => void
+    api.update.mockReturnValue(new Promise((resolve) => {
+      respond = resolve
+    }))
+    const wrapper = await mountForm({ employee })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('update:saving')).toEqual([[true]])
+    expect(button('Anuluj').disabled).toBe(true)
+
+    respond(employee)
+    await settle()
+    expect(wrapper.emitted('update:saving')).toEqual([[true], [false]])
+    expect(button('Anuluj').disabled).toBe(false)
+  })
+
   it('creates an employee and passes on the one-time password', async () => {
     api.create.mockReturnValue({ employee: { ...employee, id: 'new' }, password: 'k7mq-x3fa-29wd' })
     const wrapper = await mountForm()
