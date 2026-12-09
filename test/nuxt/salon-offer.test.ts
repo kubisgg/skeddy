@@ -7,28 +7,46 @@ import SalonDetails from '~/components/SalonDetails.vue'
 import SalonGallery from '~/components/SalonGallery.vue'
 import ServiceList from '~/components/ServiceList.vue'
 import StarRating from '~/components/StarRating.vue'
-import type { Employee, Service } from '~/composables/useSalonOffer'
+import type { Service } from '~/composables/useSalonOffer'
 import { useSalonOffer } from '~/composables/useSalonOffer'
 import salonData from '~/data/salon.json'
+import type { PublicEmployee } from '~~/server/utils/employees'
 
-const { salon, services, employees } = useSalonOffer()
+const { salon, services } = useSalonOffer()
+
+// weekday 0 is Monday: Tuesday, Thursday and Saturday, like a part-time barber.
+const marek: PublicEmployee = {
+  id: 'marek',
+  name: 'Marek',
+  last_name: 'Zieliński',
+  job_title: 'Barber',
+  rating_average: 4.3,
+  rating_count: 58,
+  categories: ['Beard', 'Hair'],
+  work_hours: [
+    { weekday: 1, start_time: '10:00', end_time: '20:00' },
+    { weekday: 3, start_time: '10:00', end_time: '20:00' },
+    { weekday: 5, start_time: '09:00', end_time: '16:00' }
+  ],
+  schedule_overrides: []
+}
+const ola: PublicEmployee = { ...marek, id: 'ola', name: 'Ola', last_name: 'Wiśniewska', categories: ['Coloring'] }
 
 afterEach(() => {
   vi.useRealTimers()
 })
 
 describe('useSalonOffer', () => {
-  it('returns only active services and employees', () => {
+  it('returns only active services', () => {
     const inactive = salonData.services.filter(service => !service.active).map(service => service.id)
     expect(inactive).toEqual(['beard-coloring'])
     expect(services.map(service => service.id)).not.toContain('beard-coloring')
     expect(services).toHaveLength(salonData.services.length - 1)
-    expect(employees.every(employee => employee.active)).toBe(true)
   })
 
   it('keeps the remaining salon details', () => {
     expect(salon).not.toHaveProperty('services')
-    expect(salon).not.toHaveProperty('employees')
+    expect(salonData).not.toHaveProperty('employees')
     expect(salon).toMatchObject({ name: 'Barber Odra', address: { city: 'Wrocław' } })
   })
 })
@@ -129,37 +147,43 @@ describe('SalonDetails', () => {
 })
 
 describe('EmployeeList', () => {
-  it('lists employees with their categories', async () => {
-    const wrapper = await mountSuspended(EmployeeList, { props: { employees, openingHours: salon.openingHours } })
-    expect(wrapper.findAll('h3').map(heading => heading.text())).toEqual(['Kuba Nowak', 'Ola Wiśniewska', 'Marek Zieliński'])
-    expect(wrapper.get('ul[aria-label="Kategorie"]').text()).toContain('Broda')
+  it('lists employees with their title, rating and categories', async () => {
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [marek, ola] } })
+    expect(wrapper.findAll('h3').map(heading => heading.text())).toEqual(['Marek Zieliński', 'Ola Wiśniewska'])
+    expect(wrapper.text()).toContain('Barber')
+    expect(wrapper.get('[aria-label^="Ocena"]').attributes('aria-label')).toBe('Ocena 4,3 na 5, na podstawie 58 opinii')
+    expect(wrapper.get('ul[aria-label="Kategorie"]').text()).toContain('Beard')
   })
 
   it('hides the category list for an employee without categories', async () => {
-    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [{ ...employees[0]!, categories: [] }], openingHours: salon.openingHours } })
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [{ ...marek, categories: [] }] } })
     expect(wrapper.find('ul[aria-label="Kategorie"]').exists()).toBe(false)
   })
 
   it('has an empty state', async () => {
-    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [], openingHours: salon.openingHours } })
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [] } })
     expect(wrapper.text()).toContain('Ten salon nie ma jeszcze dodanych pracowników.')
+  })
+
+  it('says when the employees could not be loaded', async () => {
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [], error: true } })
+    expect(wrapper.get('[role="alert"]').text()).toBe('Nie udało się wczytać pracowników. Odśwież stronę.')
   })
 })
 
 describe('EmployeeAvailability', () => {
-  const marek = employees.find(employee => employee.id === 'marek-zielinski') as Employee
   const mounted: { unmount: () => void }[] = []
 
-  async function mountCalendar(employee: Employee, openingHours = salon.openingHours) {
-    const wrapper = await mountSuspended(EmployeeAvailability, { props: { employee, openingHours }, attachTo: document.body })
+  async function mountCalendar(employee: PublicEmployee) {
+    const wrapper = await mountSuspended(EmployeeAvailability, { props: { employee }, attachTo: document.body })
     mounted.push(wrapper)
     return wrapper
   }
 
-  async function openCalendar(now: string, employee = marek, openingHours = salon.openingHours) {
+  async function openCalendar(now: string, employee = marek) {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(now))
-    const wrapper = await mountCalendar(employee, openingHours)
+    const wrapper = await mountCalendar(employee)
     await wrapper.get('button').trigger('click')
     await flushPromises()
     return wrapper
@@ -180,14 +204,7 @@ describe('EmployeeAvailability', () => {
     expect([vm.days, vm.leadingBlanks, vm.rangeLabel, vm.availableCount]).toEqual([[], 0, '', 0])
   })
 
-  it('treats a day without opening hours as unavailable', async () => {
-    // Only Monday has an entry, so Marek's Tuesdays, Thursdays and Saturdays have no hours.
-    await openCalendar('2026-12-01T10:00:00Z', marek, salon.openingHours.slice(0, 1))
-    expect(days()[0]).toBe('wtorek, 1 grudnia: niedostępny')
-    expect(document.body.textContent).toContain('dostępny 0 z 28 dni')
-  })
-
-  it('shows 28 days from today in Warsaw with the employee work days', async () => {
+  it('shows 28 days from today in Warsaw with the weekly hours of the employee', async () => {
     // 00:30 on Tuesday 1 December in Warsaw is still Monday 30 November in UTC.
     await openCalendar('2026-11-30T23:30:00Z')
     const labels = days()
@@ -196,7 +213,29 @@ describe('EmployeeAvailability', () => {
     expect(labels[1]).toBe('środa, 2 grudnia: niedostępny')
     expect(labels[4]).toBe('sobota, 5 grudnia: dostępny, 09:00–16:00')
     expect(labels[27]).toBe('poniedziałek, 28 grudnia: niedostępny')
+    expect(document.body.textContent).toContain('Marek Zieliński')
     expect(document.body.textContent).toContain('1 gru – 28 gru · dostępny 12 z 28 dni')
+  })
+
+  it('lets schedule overrides replace the weekly hours', async () => {
+    await openCalendar('2026-12-01T10:00:00Z', {
+      ...marek,
+      schedule_overrides: [
+        { date: '2026-12-01', start_time: null, end_time: null },
+        { date: '2026-12-02', start_time: '12:00', end_time: '16:00' },
+        { date: '2026-12-03', start_time: '08:00', end_time: '12:00' }
+      ]
+    })
+    expect(days().slice(0, 3)).toEqual([
+      'wtorek, 1 grudnia: niedostępny',
+      'środa, 2 grudnia: dostępny, 12:00–16:00',
+      'czwartek, 3 grudnia: dostępny, 08:00–12:00'
+    ])
+  })
+
+  it('treats an employee without hours as unavailable', async () => {
+    await openCalendar('2026-12-01T10:00:00Z', { ...marek, work_hours: [] })
+    expect(document.body.textContent).toContain('dostępny 0 z 28 dni')
   })
 
   it('starts the grid on the right weekday', async () => {
@@ -205,12 +244,5 @@ describe('EmployeeAvailability', () => {
     // 7 weekday names, then one blank for Monday before Tuesday the 1st.
     expect(grid.children[7]!.textContent).toBe('')
     expect(grid.children[8]!.getAttribute('aria-label')).toMatch(/^wtorek, 1 grudnia/)
-  })
-
-  it('treats a Sunday as closed even for an employee who works every day', async () => {
-    await openCalendar('2026-12-06T10:00:00Z', { ...marek, workDays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] })
-    expect(days()[0]).toBe('niedziela, 6 grudnia: niedostępny')
-    const grid = document.body.querySelector('.grid-cols-7')!
-    expect([...grid.children].slice(7, 13).every(cell => cell.textContent === '')).toBe(true)
   })
 })

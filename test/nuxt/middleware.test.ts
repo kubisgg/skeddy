@@ -1,75 +1,121 @@
-import { mockNuxtImport } from '@nuxt/test-utils/runtime'
+import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
 import adminMiddleware from '~/middleware/admin'
+import employeeMiddleware from '~/middleware/employee'
 import guestMiddleware from '~/middleware/guest'
+import panelMiddleware from '~/middleware/panel.global'
 
-const { getSession, navigateTo } = vi.hoisted(() => ({
+const { getSession, navigateTo, fetchMe } = vi.hoisted(() => ({
   getSession: vi.fn(),
-  navigateTo: vi.fn((to: string) => `redirect:${to}`)
+  navigateTo: vi.fn((to: string) => `redirect:${to}`),
+  fetchMe: vi.fn()
 }))
 
 mockNuxtImport('authClient', () => ({ getSession }))
 mockNuxtImport('navigateTo', () => navigateTo)
+registerEndpoint('/api/panel/me', () => fetchMe())
 
-const route = { path: '/panel' } as RouteLocationNormalized
-
-function session(role: string | null) {
-  return { data: { user: { role } }, error: null }
+function to(path: string) {
+  return { path } as RouteLocationNormalized
 }
+
+function session(user: { must_change_password?: boolean } = {}) {
+  return { data: { user: { role: 'user', must_change_password: false, ...user } }, error: null }
+}
+
+const access = { isAdmin: false, isEmployee: true, permissions: [] }
 
 beforeEach(() => {
   getSession.mockReset()
   navigateTo.mockClear()
+  fetchMe.mockReset().mockReturnValue(access)
+  usePanelAccess().value = null
 })
 
-describe('admin middleware', () => {
-  it('lets an admin through', async () => {
-    getSession.mockResolvedValue(session('admin'))
-    await expect(adminMiddleware(route, route)).resolves.toBeUndefined()
-    expect(navigateTo).not.toHaveBeenCalled()
+describe('panel middleware', () => {
+  it.each(['/', '/login', '/panelists'])('leaves %s alone', async (path) => {
+    await expect(panelMiddleware(to(path), to(path))).resolves.toBeUndefined()
+    expect(getSession).not.toHaveBeenCalled()
   })
 
-  it('lets an account with several roles including admin through', async () => {
-    getSession.mockResolvedValue(session('user,admin'))
-    await expect(adminMiddleware(route, route)).resolves.toBeUndefined()
+  it('loads the panel access for a signed-in staff member', async () => {
+    getSession.mockResolvedValue(session())
+    await expect(panelMiddleware(to('/panel'), to('/'))).resolves.toBeUndefined()
+    expect(fetchMe).toHaveBeenCalledOnce()
+    expect(usePanelAccess().value).toEqual(access)
   })
 
   it('sends a signed-out visitor to /login', async () => {
     getSession.mockResolvedValue({ data: null, error: null })
-    await expect(adminMiddleware(route, route)).resolves.toBe('redirect:/login')
+    await expect(panelMiddleware(to('/panel/employees'), to('/'))).resolves.toBe('redirect:/login')
   })
 
-  it.each([['user'], [null]])('shows a fatal 403 for the %j role', async (role) => {
-    getSession.mockResolvedValue(session(role))
-    await expect(adminMiddleware(route, route)).rejects.toMatchObject({ statusCode: 403, statusMessage: 'Forbidden', message: 'Access denied', fatal: true })
+  it.each(['/panel', '/panel/employees', '/Panel/Employees'])('keeps an account that must change its password on the password page instead of %s', async (path) => {
+    getSession.mockResolvedValue(session({ must_change_password: true }))
+    await expect(panelMiddleware(to(path), to('/'))).resolves.toBe('redirect:/panel/password-required')
+    expect(fetchMe).not.toHaveBeenCalled()
   })
 
-  it('shows a fatal 503 when the session request fails', async () => {
-    getSession.mockResolvedValue({ data: null, error: { status: 500 } })
-    await expect(adminMiddleware(route, route)).rejects.toMatchObject({ statusCode: 503, message: 'Could not check the session', fatal: true })
+  it('shows the password page to an account that must change its password', async () => {
+    getSession.mockResolvedValue(session({ must_change_password: true }))
+    await expect(panelMiddleware(to('/panel/password-required'), to('/'))).resolves.toBeUndefined()
   })
 
-  it('shows a fatal 503 when the network is down', async () => {
-    getSession.mockRejectedValue(new TypeError('Failed to fetch'))
-    await expect(adminMiddleware(route, route)).rejects.toMatchObject({ statusCode: 503, fatal: true })
+  it.each(['/panel/password-required', '/panel/password-required/'])('sends everyone else from %s to /panel', async (path) => {
+    getSession.mockResolvedValue(session())
+    await expect(panelMiddleware(to(path), to('/'))).resolves.toBe('redirect:/panel')
+  })
+
+  it.each([
+    ['the session request fails', () => getSession.mockResolvedValue({ data: null, error: { status: 500 } }), 'Could not check the session'],
+    ['the network is down', () => getSession.mockRejectedValue(new TypeError('Failed to fetch')), 'Could not check the session'],
+    ['the access cannot be loaded', () => {
+      getSession.mockResolvedValue(session())
+      fetchMe.mockImplementation(() => {
+        throw createError({ statusCode: 500 })
+      })
+    }, 'Could not load the panel access']
+  ])('shows a fatal 503 when %s', async (_, arrange, message) => {
+    arrange()
+    await expect(panelMiddleware(to('/panel'), to('/'))).rejects.toMatchObject({ statusCode: 503, message, fatal: true })
+  })
+})
+
+describe.each([
+  ['admin', adminMiddleware, { ...access, isAdmin: true }, { ...access, isAdmin: false }],
+  ['employee', employeeMiddleware, { ...access, isEmployee: true }, { ...access, isAdmin: true, isEmployee: false }]
+])('%s middleware', (_, middleware, allowed, denied) => {
+  it('lets matching staff through', () => {
+    usePanelAccess().value = allowed
+    expect(middleware(to('/panel/x'), to('/'))).toBeUndefined()
+  })
+
+  it.each([['other staff', denied], ['unknown access', null]])('shows a fatal 403 for %s', (_, value) => {
+    usePanelAccess().value = value
+    let thrown: unknown
+    try {
+      middleware(to('/panel/x'), to('/'))
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toMatchObject({ statusCode: 403, message: 'Access denied', fatal: true })
   })
 })
 
 describe('guest middleware', () => {
-  it('sends a signed-in admin to the panel', async () => {
-    getSession.mockResolvedValue(session('user,admin'))
-    await expect(guestMiddleware(route, route)).resolves.toBe('redirect:/panel')
+  it('sends any signed-in account to the panel', async () => {
+    getSession.mockResolvedValue(session())
+    await expect(guestMiddleware(to('/login'), to('/'))).resolves.toBe('redirect:/panel')
   })
 
   it.each([
-    ['a non-admin account', () => getSession.mockResolvedValue(session('user'))],
     ['a signed-out visitor', () => getSession.mockResolvedValue({ data: null, error: null })],
     ['a failed session request', () => getSession.mockResolvedValue({ data: null, error: { status: 500 } })],
     ['a network failure', () => getSession.mockRejectedValue(new TypeError('Failed to fetch'))]
   ])('shows the login page to %s', async (_, arrange) => {
     arrange()
-    await expect(guestMiddleware(route, route)).resolves.toBeUndefined()
+    await expect(guestMiddleware(to('/login'), to('/'))).resolves.toBeUndefined()
     expect(navigateTo).not.toHaveBeenCalled()
   })
 })

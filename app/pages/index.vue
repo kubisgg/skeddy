@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const { salon, services, employees } = useSalonOffer()
+const { salon, services } = useSalonOffer()
+const { data: employees, error: employeesError } = await useFetch('/api/employees', { default: () => [] })
 
 useHead({ title: `${salon.name} | Skeddy` })
 useSeoMeta({ description: salon.description })
@@ -24,7 +25,7 @@ useSeoMeta({ description: salon.description })
 
     <div class="grid gap-6">
       <SalonDetails :salon="salon" />
-      <EmployeeList :employees="employees" :opening-hours="salon.openingHours" />
+      <EmployeeList :employees="employees" :error="!!employeesError" />
     </div>
   </UContainer>
 </template>

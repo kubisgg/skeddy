@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 // Columns follow the Better Auth core schema plus the fields added by its admin plugin.
 const now = sql`(cast(unixepoch('subsecond') * 1000 as integer))`
@@ -15,6 +15,7 @@ export const user = sqliteTable('user', {
   banned: integer('banned', { mode: 'boolean' }).default(false),
   banReason: text('ban_reason'),
   banExpires: integer('ban_expires', { mode: 'timestamp_ms' }),
+  must_change_password: integer('must_change_password', { mode: 'boolean' }).default(false).notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).default(now).$onUpdate(() => new Date()).notNull()
 })
@@ -55,3 +56,55 @@ export const verification = sqliteTable('verification', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).default(now).$onUpdate(() => new Date()).notNull()
 }, table => [index('verification_identifier_idx').on(table.identifier)])
+
+// Every account belongs to someone from the salon; clients have no accounts. The owner can have a profile too.
+export const employee = sqliteTable('employee', {
+  user_id: text('user_id').primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  job_title: text('job_title').notNull(),
+  rating_average: real('rating_average').default(0).notNull(),
+  rating_count: integer('rating_count').default(0).notNull(),
+  active: integer('active', { mode: 'boolean' }).default(true).notNull()
+})
+
+export const category = sqliteTable('category', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull().unique()
+})
+
+export const employee_category = sqliteTable('employee_category', {
+  employee_id: text('employee_id').notNull().references(() => employee.user_id, { onDelete: 'cascade' }),
+  category_id: integer('category_id').notNull().references(() => category.id, { onDelete: 'cascade' })
+}, table => [
+  primaryKey({ columns: [table.employee_id, table.category_id] }),
+  index('employee_category_category_id_idx').on(table.category_id)
+])
+
+// Times are local salon time as "HH:MM", so string comparison orders them. One interval per day.
+// weekday: 0 is Monday, 6 is Sunday.
+export const work_hours = sqliteTable('work_hours', {
+  employee_id: text('employee_id').notNull().references(() => employee.user_id, { onDelete: 'cascade' }),
+  weekday: integer('weekday').notNull(),
+  start_time: text('start_time').notNull(),
+  end_time: text('end_time').notNull()
+}, table => [
+  primaryKey({ columns: [table.employee_id, table.weekday] }),
+  check('work_hours_weekday_check', sql`${table.weekday} between 0 and 6`),
+  check('work_hours_time_check', sql`${table.start_time} < ${table.end_time}`)
+])
+
+// Replaces the weekly hours on one date ("YYYY-MM-DD"); null times mean a day off.
+export const schedule_override = sqliteTable('schedule_override', {
+  employee_id: text('employee_id').notNull().references(() => employee.user_id, { onDelete: 'cascade' }),
+  date: text('date').notNull(),
+  start_time: text('start_time'),
+  end_time: text('end_time')
+}, table => [
+  primaryKey({ columns: [table.employee_id, table.date] }),
+  // SQLite lets a check that evaluates to null pass, so one missing time must not slip through the comparison.
+  check('schedule_override_time_check', sql`(${table.start_time} is null and ${table.end_time} is null) or coalesce(${table.start_time} < ${table.end_time}, false)`)
+])
+
+export const user_permission = sqliteTable('user_permission', {
+  user_id: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
+  permission: text('permission').notNull()
+}, table => [primaryKey({ columns: [table.user_id, table.permission] })])

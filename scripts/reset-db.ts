@@ -25,17 +25,43 @@ console.log(`Deleted ${path}`)
 process.env.BETTER_AUTH_URL ||= 'http://localhost:3000'
 
 // Imported after the delete: loading auth opens the database and runs migrations.
+const { eq } = await import('drizzle-orm')
 const { auth } = await import('../server/utils/auth.ts')
+const { useDb } = await import('../server/utils/db.ts')
+const { category, employee, employee_category, schedule_override, user: userTable, user_permission, work_hours } = await import('../server/database/schema.ts')
+const { salonToday } = await import('../server/utils/employees.ts')
+const { seedCategories, seedStaff } = await import('./seed-data.ts')
 
+const db = useDb()
 const password = 'ZAQ!2wsx'
-const accounts = [
-  { email: 'admin@skeddy.local', name: 'Admin', last_name: 'Account', role: 'admin' },
-  { email: 'user@skeddy.local', name: 'User', last_name: 'Account', role: 'user' }
-] as const
 
-for (const { email, name, last_name, role } of accounts) {
-  await auth.api.createUser({ body: { email, password, role, name, data: { last_name } } })
-  console.log(`Created ${role} ${email} / ${password}`)
+const categoryIds = new Map(seedCategories.map(name => [name, db.insert(category).values({ name }).returning().get().id]))
+
+// Override dates are relative to today, so the public calendar always shows some of them.
+const [year, month, day] = salonToday().split('-').map(Number) as [number, number, number]
+function dateInDays(days: number) {
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+for (const staff of seedStaff) {
+  const { user } = await auth.api.createUser({
+    body: { email: staff.email, password, role: staff.role, name: staff.name, data: { last_name: staff.last_name } }
+  })
+  if (staff.permissions.length) {
+    db.insert(user_permission).values(staff.permissions.map(permission => ({ user_id: user.id, permission }))).run()
+  }
+  const { profile } = staff
+  db.insert(employee).values({ user_id: user.id, ...profile.details }).run()
+  db.insert(employee_category).values(profile.categories.map(name => ({ employee_id: user.id, category_id: categoryIds.get(name)! }))).run()
+  db.insert(work_hours).values(profile.hours.map(hours => ({ employee_id: user.id, ...hours }))).run()
+  if (profile.overrides.length) {
+    db.insert(schedule_override).values(profile.overrides.map(({ in_days, ...times }) => ({ employee_id: user.id, date: dateInDays(in_days), ...times }))).run()
+  }
+  // The panel bans deactivated accounts through the admin plugin, which needs a signed-in admin; this matches its result.
+  if (!profile.details.active) {
+    db.update(userTable).set({ banned: true, banReason: 'No reason' }).where(eq(userTable.id, user.id)).run()
+  }
+  console.log(`Created ${staff.role} ${staff.email} / ${password}`)
 }
 
 console.log('Restart a running dev server: it still holds the deleted database file.')
