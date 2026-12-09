@@ -8,6 +8,10 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "nuxt build && playwright test",
     "db:generate": "node -e \"require('node:fs').rmSync('server/database/migrations', { recursive: true, force: true })\" && drizzle-kit generate --name init && pnpm db:reset",
     "db:reset": "node --env-file-if-exists=.env scripts/reset-db.ts",
     "admin:create": "node --env-file-if-exists=.env scripts/create-admin.ts"
@@ -27,10 +31,18 @@
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.159",
     "@nuxt/devtools": "^4.3.0",
+    "@nuxt/test-utils": "^4.4.0",
+    "@playwright/test": "^1.65.2",
     "@types/better-sqlite3": "^9.6.0",
-    "drizzle-kit": "^0.31.11"
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "drizzle-kit": "^0.31.11",
+    "happy-dom": "^21.0.4",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1"
   },
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   }
 }

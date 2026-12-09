@@ -1,0 +1,116 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  # A new commit cancels the older run of the same pull request. Pushes to main are never cancelled,
+  # so every merged change gets its own run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+
+    outputs:
+      e2e: ${{ steps.paths.outputs.e2e }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether browser tests are affected
+        id: paths
+        env:
+          # A pull request is compared with where it branched off; a push with the commit main had before,
+          # so a force push back to an older commit still shows the files it reverted.
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}...{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || format('{0}..{1}', github.event.before, github.sha) }}
+        # Git matches the paths itself, so quoted file names count, and --no-renames lists both sides of a move.
+        run: |
+          paths=(app server shared public scripts test/e2e nuxt.config.ts playwright.config.ts tsconfig.json package.json pnpm-lock.yaml pnpm-workspace.yaml .nuxtrc .github/workflows/ci.yml)
+          git -c core.quotePath=false diff --no-renames --name-only "$RANGE" -- "${paths[@]}" || true
+          status=0
+          git diff --no-renames --quiet "$RANGE" -- "${paths[@]}" || status=$?
+          case $status in
+            0) echo "No change reaches the browser tests."; echo e2e=false >> "$GITHUB_OUTPUT" ;;
+            1) echo e2e=true >> "$GITHUB_OUTPUT" ;;
+            # The first push of a branch has no previous commit, so everything counts as changed.
+            *) echo "No diff base; running browser tests."; echo e2e=true >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit and component tests with coverage
+        run: pnpm test:coverage
+
+      - name: Build
+        run: pnpm build
+
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Install node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install browsers
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: Browser tests
+        run: pnpm test:e2e
+
+      - name: Upload failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-failures
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
