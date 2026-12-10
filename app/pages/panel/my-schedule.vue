@@ -7,11 +7,24 @@ const [{ data: schedule, error }, { data: openingHours, error: openingHoursError
   useFetch('/api/opening-hours', { default: () => [] })
 ])
 
-const week = computed(() => weekdayNames.map((day, weekday) => ({
-  day,
-  weekday,
-  hours: schedule.value?.work_hours.find(entry => entry.weekday === weekday)
-})))
+function addDays(date: string, days: number) {
+  const day = new Date(`${date}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() + days)
+  return day.toISOString().slice(0, 10)
+}
+
+// Each weekday shows its next date from today on, so an override on that date replaces the weekly hours.
+const week = computed(() => {
+  const today = salonToday()
+  return weekdayNames.map((day, weekday) => {
+    const date = addDays(today, (weekday - weekdayOf(today) + 7) % 7)
+    const override = schedule.value?.schedule_overrides.find(entry => entry.date === date)
+    const weekly = schedule.value?.work_hours.find(entry => entry.weekday === weekday)
+    const times = override ?? weekly
+    const hours = times?.start_time && times.end_time ? { start_time: times.start_time, end_time: times.end_time } : undefined
+    return { day, weekday, hours, overrideDate: override && formatDate(date) }
+  })
+})
 </script>
 
 <template>
@@ -29,6 +42,7 @@ const week = computed(() => weekdayNames.map((day, weekday) => ({
             <span class="w-28 font-medium text-highlighted">{{ entry.day }}</span>
             <span v-if="entry.hours" class="w-28">{{ entry.hours.start_time }}–{{ entry.hours.end_time }}</span>
             <span v-else class="w-28 text-muted">Wolne</span>
+            <UBadge v-if="entry.overrideDate" :label="`Wyjątek: ${entry.overrideDate}`" color="info" variant="subtle" icon="i-lucide-calendar-clock" />
             <OpeningHoursWarning v-if="entry.hours" :hours="entry.hours" :weekday="entry.weekday" :opening-hours="openingHours" />
           </li>
         </ul>

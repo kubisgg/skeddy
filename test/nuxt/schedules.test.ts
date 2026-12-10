@@ -355,6 +355,24 @@ describe('my schedule page', () => {
     expect(wrapper.findAll('button')).toHaveLength(0)
   })
 
+  it('shows an override on the next date of its weekday in place of the weekly hours', async () => {
+    // Monday 7 January 2030: the overrides fall on the coming Tuesday and Wednesday.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2030-01-07T10:00:00Z'))
+    api.mySchedule.mockReturnValue(schedule('e1', {
+      work_hours: [{ weekday: 1, start_time: '12:00', end_time: '18:00' }, { weekday: 2, start_time: '12:00', end_time: '18:00' }],
+      schedule_overrides: [{ date: '2030-01-08', start_time: null, end_time: null }, { date: '2030-01-09', start_time: '10:00', end_time: '14:00' }]
+    }))
+    const wrapper = await mount(MySchedulePage)
+    await settle()
+    const [monday, tuesday, wednesday] = rows(wrapper)
+    expect(monday).not.toContain('Wyjątek')
+    expect(tuesday).toContain('Wolne')
+    expect(tuesday).toContain('Wyjątek: wt., 8 stycznia')
+    expect(wednesday).toContain('10:00–14:00')
+    expect(wednesday).toContain('Wyjątek: śr., 9 stycznia')
+  })
+
   it('says when the schedule cannot be loaded', async () => {
     api.mySchedule.mockImplementation(() => {
       throw createError({ statusCode: 500 })
