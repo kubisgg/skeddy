@@ -34,11 +34,17 @@ function fullName(employee: { name: string, last_name: string }) {
   return `${employee.name} ${employee.last_name}`
 }
 
+// After picking another employee the previous schedule stays loaded until the new one arrives. Forms show and
+// send only the schedule of the picked employee, so they never write one employee's hours to another.
+const current = computed(() => schedule.value?.employee.id === selectedId.value ? schedule.value : undefined)
+
 // A response can arrive after another employee was picked; it must not replace that employee's schedule.
 function show(saved: EmployeeSchedule) {
-  if (saved.employee.id === selectedId.value) {
-    schedule.value = saved
+  if (saved.employee.id !== selectedId.value) {
+    return false
   }
+  schedule.value = saved
+  return true
 }
 
 // Bumped after the week is saved, so the form starts again from what the server stored. Saving an override
@@ -49,9 +55,10 @@ const weekSaving = ref(false)
 async function saveWeek(week: (TimeRange | null)[]) {
   weekSaving.value = true
   try {
-    const saved = await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/work-hours`, { method: 'PUT', body: week })
-    show(saved)
-    weekKey.value++
+    const saved = await $fetch<EmployeeSchedule>(`/api/panel/schedules/${current.value!.employee.id}/work-hours`, { method: 'PUT', body: week })
+    if (show(saved)) {
+      weekKey.value++
+    }
     toast.add({ title: `Zapisano godziny: ${fullName(saved.employee)}`, color: 'success', icon: 'i-lucide-check' })
   } catch {
     toast.add({ title: 'Nie udało się zapisać zmian. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
@@ -94,10 +101,13 @@ function askToRemove(override: DateHours) {
   removeOpen.value = true
 }
 
+// Switching employees is blocked while a save runs, so its spinner and result stay with the employee it is for.
+const busy = computed(() => weekSaving.value || formSaving.value || removeLoading.value)
+
 async function remove() {
   removeLoading.value = true
   try {
-    show(await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/overrides/${removing.value!.date}`, { method: 'DELETE' }))
+    show(await $fetch<EmployeeSchedule>(`/api/panel/schedules/${current.value!.employee.id}/overrides/${removing.value!.date}`, { method: 'DELETE' }))
     removeOpen.value = false
     toast.add({ title: 'Usunięto wyjątek', color: 'success', icon: 'i-lucide-check' })
   } catch {
@@ -117,6 +127,7 @@ async function remove() {
       <USelectMenu
         v-if="employees.length"
         v-model="selectedId"
+        :disabled="busy"
         :items="employeeItems"
         value-key="value"
         :search-input="false"
@@ -134,19 +145,19 @@ async function remove() {
 
     <UEmpty v-else-if="!employees.length" icon="i-lucide-calendar-clock" title="Nie ma jeszcze pracowników" description="Grafik ustawisz po dodaniu pracownika." />
 
-    <template v-else-if="schedule">
+    <template v-else-if="current">
       <UAlert
-        v-if="!schedule.employee.active"
+        v-if="!current.employee.active"
         color="neutral"
         variant="subtle"
         icon="i-lucide-user-x"
-        :title="`${fullName(schedule.employee)} jest nieaktywny`"
+        :title="`${fullName(current.employee)} jest nieaktywny`"
         description="Grafik nie pojawi się na stronie salonu, dopóki pracownik nie zostanie aktywowany."
       />
 
       <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <UPageCard title="Godziny tygodniowe" variant="subtle">
-          <WeekHoursEditor :key="`${schedule.employee.id}-${weekKey}`" :hours="schedule.work_hours" :opening-hours="openingHours" open-label="Pracuje" closed-label="Wolne" :saving="weekSaving" @save="saveWeek" />
+          <WeekHoursEditor :key="`${current.employee.id}-${weekKey}`" :hours="current.work_hours" :opening-hours="openingHours" open-label="Pracuje" closed-label="Wolne" :saving="weekSaving" @save="saveWeek" />
         </UPageCard>
 
         <!-- UPageCard has no slot for header actions, so the title row is built in the body. -->
@@ -159,7 +170,7 @@ async function remove() {
               <UButton label="Dodaj wyjątek" icon="i-lucide-plus" variant="outline" class="shrink-0" @click="openForm()" />
             </div>
           </template>
-          <OverrideList :overrides="schedule.schedule_overrides">
+          <OverrideList :overrides="current.schedule_overrides">
             <template #actions="{ override }">
               <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" :aria-label="`Edytuj wyjątek: ${formatDate(override.date)}`" @click="openForm(override)" />
               <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="`Usuń wyjątek: ${formatDate(override.date)}`" @click="askToRemove(override)" />
@@ -169,13 +180,13 @@ async function remove() {
       </div>
     </template>
 
-    <UModal v-model:open="formModalOpen" :close="{ disabled: formSaving }" :title="editing ? `Edycja wyjątku: ${formatDate(editing.date)}` : `Nowy wyjątek: ${schedule ? fullName(schedule.employee) : ''}`">
+    <UModal v-model:open="formModalOpen" :close="{ disabled: formSaving }" :title="editing ? `Edycja wyjątku: ${formatDate(editing.date)}` : `Nowy wyjątek: ${current ? fullName(current.employee) : ''}`">
       <template #body>
         <OverrideForm
-          v-if="selectedId"
+          v-if="current"
           :key="formKey"
           v-model:saving="formSaving"
-          :employee-id="selectedId"
+          :employee-id="current.employee.id"
           :override="editing"
           :opening-hours="openingHours"
           @saved="overrideSaved"

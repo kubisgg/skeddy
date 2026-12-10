@@ -326,10 +326,30 @@ describe('schedules page', () => {
     await settle()
     await useRouter().replace({ query: { employee: 'e2' } })
     await settle()
+    // An unsaved edit on the second employee must survive the late response for the first.
+    await wrapper.get('[aria-label="Wtorek: pracuje"]').trigger('click')
     finish(schedule('e1', { work_hours: [] }))
     await settle()
     expect(wrapper.text()).toContain('Ivy Bennett jest nieaktywny')
-    expect(wrapper.findAll('[role="switch"][aria-checked="true"]')).toHaveLength(3)
+    expect(wrapper.findAll('[role="switch"][aria-checked="true"]')).toHaveLength(4)
+    await useRouter().replace({ query: {} })
+  })
+
+  it('hides the forms until the picked employee is loaded, so they cannot save the previous schedule', async () => {
+    let finish: (value: EmployeeSchedule) => void = () => {}
+    const wrapper = await mount(SchedulesPage)
+    await settle()
+    api.schedule.mockImplementation(() => new Promise((resolve) => {
+      finish = resolve
+    }))
+    await useRouter().replace({ query: { employee: 'e2' } })
+    await settle()
+    expect(wrapper.findComponent(WeekHoursEditor).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Dodaj wyjątek')
+
+    finish(schedule('e2'))
+    await settle()
+    expect(wrapper.findComponent(WeekHoursEditor).exists()).toBe(true)
     await useRouter().replace({ query: {} })
   })
 
