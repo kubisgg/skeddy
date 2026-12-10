@@ -92,6 +92,16 @@ export const work_hours = sqliteTable('work_hours', {
   check('work_hours_time_check', sql`${table.start_time} < ${table.end_time}`)
 ])
 
+// The salon's weekly opening hours, in the same format as work_hours; a weekday without a row is closed.
+export const opening_hours = sqliteTable('opening_hours', {
+  weekday: integer('weekday').primaryKey(),
+  start_time: text('start_time').notNull(),
+  end_time: text('end_time').notNull()
+}, table => [
+  check('opening_hours_weekday_check', sql`${table.weekday} between 0 and 6`),
+  check('opening_hours_time_check', sql`${table.start_time} < ${table.end_time}`)
+])
+
 // Replaces the weekly hours on one date ("YYYY-MM-DD"); null times mean a day off.
 export const schedule_override = sqliteTable('schedule_override', {
   employee_id: text('employee_id').notNull().references(() => employee.user_id, { onDelete: 'cascade' }),

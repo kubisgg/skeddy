@@ -30,6 +30,11 @@ const marek: PublicEmployee = {
   ],
   schedule_overrides: []
 }
+// Monday to Friday 10–20, Saturday 9–16, Sunday closed.
+const openingHours = [
+  ...[0, 1, 2, 3, 4].map(weekday => ({ weekday, start_time: '10:00', end_time: '20:00' })),
+  { weekday: 5, start_time: '09:00', end_time: '16:00' }
+]
 const ola: PublicEmployee = { ...marek, id: 'ola', name: 'Ola', last_name: 'Wiśniewska', categories: ['Coloring'] }
 
 afterEach(() => {
@@ -135,10 +140,12 @@ describe('SalonDetails', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     // 23:30 UTC on Sunday is already Monday in Warsaw.
     vi.setSystemTime(new Date('2026-12-06T23:30:00Z'))
-    const wrapper = await mountSuspended(SalonDetails, { props: { salon } })
+    const wrapper = await mountSuspended(SalonDetails, { props: { salon, openingHours } })
     const today = () => wrapper.findAll('dl > div').findIndex(row => row.text().includes('dziś'))
     expect(today()).toBe(0)
-    expect(wrapper.text()).toContain('Zamknięte')
+    expect(wrapper.findAll('dd').map(hours => hours.text())).toEqual([
+      '10:00–20:00', '10:00–20:00', '10:00–20:00', '10:00–20:00', '10:00–20:00', '09:00–16:00', 'Zamknięte'
+    ])
 
     vi.setSystemTime(new Date('2026-12-07T23:30:00Z'))
     await vi.advanceTimersByTimeAsync(60_000)
@@ -149,11 +156,17 @@ describe('SalonDetails', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(vi.getTimerCount()).toBe(0)
   })
+
+  it('says when the opening hours could not be loaded', async () => {
+    const wrapper = await mountSuspended(SalonDetails, { props: { salon, openingHours: [], openingHoursError: true } })
+    expect(wrapper.get('[role="alert"]').text()).toBe('Nie udało się wczytać godzin otwarcia. Odśwież stronę.')
+    expect(wrapper.find('dl').exists()).toBe(false)
+  })
 })
 
 describe('EmployeeList', () => {
   it('lists employees with their title, rating and categories', async () => {
-    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [marek, ola] } })
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [marek, ola], openingHours } })
     expect(wrapper.findAll('h3').map(heading => heading.text())).toEqual(['Marek Zieliński', 'Ola Wiśniewska'])
     expect(wrapper.text()).toContain('Barber')
     expect(wrapper.get('[aria-label^="Ocena"]').attributes('aria-label')).toBe('Ocena 4,3 na 5, na podstawie 58 opinii')
@@ -161,18 +174,19 @@ describe('EmployeeList', () => {
   })
 
   it('hides the category list for an employee without categories', async () => {
-    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [{ ...marek, categories: [] }] } })
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [{ ...marek, categories: [] }], openingHours } })
     expect(wrapper.find('ul[aria-label="Kategorie"]').exists()).toBe(false)
   })
 
   it('has an empty state', async () => {
-    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [] } })
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [], openingHours } })
     expect(wrapper.text()).toContain('Ten salon nie ma jeszcze dodanych pracowników.')
   })
 
-  it('says when the employees could not be loaded', async () => {
-    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [], error: true } })
+  it('says when the employees or the opening hours they depend on could not be loaded', async () => {
+    const wrapper = await mountSuspended(EmployeeList, { props: { employees: [marek], openingHours: [], error: true } })
     expect(wrapper.get('[role="alert"]').text()).toBe('Nie udało się wczytać pracowników. Odśwież stronę.')
+    expect(wrapper.find('h3').exists()).toBe(false)
   })
 })
 
@@ -180,7 +194,7 @@ describe('EmployeeAvailability', () => {
   const mounted: { unmount: () => void }[] = []
 
   async function mountCalendar(employee: PublicEmployee) {
-    const wrapper = await mountSuspended(EmployeeAvailability, { props: { employee }, attachTo: document.body })
+    const wrapper = await mountSuspended(EmployeeAvailability, { props: { employee, openingHours }, attachTo: document.body })
     mounted.push(wrapper)
     return wrapper
   }
@@ -222,7 +236,18 @@ describe('EmployeeAvailability', () => {
     expect(document.body.textContent).toContain('1 gru – 28 gru · dostępny 12 z 28 dni')
   })
 
-  it('lets schedule overrides replace the weekly hours', async () => {
+  it('never shows a day the salon is closed as available, even with hours entered', async () => {
+    await openCalendar('2026-12-01T10:00:00Z', {
+      ...marek,
+      work_hours: [...marek.work_hours, { weekday: 6, start_time: '10:00', end_time: '14:00' }],
+      schedule_overrides: [{ date: '2026-12-13', start_time: '10:00', end_time: '14:00' }]
+    })
+    // 6 and 13 December are Sundays: one from the weekly hours, one from an override.
+    expect(days()[5]).toBe('niedziela, 6 grudnia: niedostępny')
+    expect(days()[12]).toBe('niedziela, 13 grudnia: niedostępny')
+  })
+
+  it('lets schedule overrides replace the weekly hours, within the opening hours', async () => {
     await openCalendar('2026-12-01T10:00:00Z', {
       ...marek,
       schedule_overrides: [
@@ -234,7 +259,7 @@ describe('EmployeeAvailability', () => {
     expect(days().slice(0, 3)).toEqual([
       'wtorek, 1 grudnia: niedostępny',
       'środa, 2 grudnia: dostępny, 12:00–16:00',
-      'czwartek, 3 grudnia: dostępny, 08:00–12:00'
+      'czwartek, 3 grudnia: dostępny, 10:00–12:00'
     ])
   })
 

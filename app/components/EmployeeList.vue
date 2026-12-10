@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { PublicEmployee } from '~~/server/utils/employees'
+import type { WeekdayHours } from '~~/shared/utils/schedule-rules'
 
-defineProps<{ employees: PublicEmployee[], error?: boolean }>()
+defineProps<{ employees: PublicEmployee[], openingHours: WeekdayHours[], error?: boolean }>()
 </script>
 
 <template>
@@ -10,7 +11,7 @@ defineProps<{ employees: PublicEmployee[], error?: boolean }>()
       Pracownicy
     </h2>
 
-    <ul v-if="employees.length" class="divide-y divide-accented">
+    <ul v-if="employees.length && !error" class="divide-y divide-accented">
       <li v-for="employee in employees" :key="employee.id" class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
         <UAvatar :alt="`${employee.name} ${employee.last_name}`" size="lg" />
         <div class="min-w-0 flex-1">
@@ -27,7 +28,7 @@ defineProps<{ employees: PublicEmployee[], error?: boolean }>()
             </li>
           </ul>
           <div class="mt-2.5">
-            <EmployeeAvailability :employee="employee" />
+            <EmployeeAvailability :employee="employee" :opening-hours="openingHours" />
           </div>
         </div>
       </li>

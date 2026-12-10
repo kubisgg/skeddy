@@ -5,14 +5,25 @@ useHead({ title: 'Panel · Skeddy' })
 const session = authClient.useSession()
 const access = usePanelAccess()
 
-const sections = computed(() => [
-  ...access.value?.isAdmin
-    ? [{ title: 'Pracownicy', description: 'Dodawaj pracowników, zmieniaj ich dane i uprawnienia.', icon: 'i-lucide-users', to: '/panel/employees' }]
-    : [],
-  ...access.value?.permissions.includes('services')
-    ? [{ title: 'Usługi', description: 'Dodawaj usługi, zmieniaj ceny i wycofuj je z oferty.', icon: 'i-lucide-scissors', to: '/panel/services' }]
-    : []
-])
+const sections = computed(() => {
+  const list = []
+  if (access.value?.isEmployee) {
+    list.push({ title: 'Mój grafik', description: 'Sprawdź swoje godziny pracy i dni wolne.', icon: 'i-lucide-calendar-clock', to: '/panel/my-schedule' })
+  }
+  if (access.value?.isAdmin) {
+    list.push({ title: 'Pracownicy', description: 'Dodawaj pracowników, zmieniaj ich dane i uprawnienia.', icon: 'i-lucide-users', to: '/panel/employees' })
+  }
+  if (access.value?.permissions.includes('services')) {
+    list.push({ title: 'Usługi', description: 'Dodawaj usługi, zmieniaj ceny i wycofuj je z oferty.', icon: 'i-lucide-scissors', to: '/panel/services' })
+  }
+  if (access.value?.permissions.includes('schedules')) {
+    list.push({ title: 'Grafiki', description: 'Ustalaj godziny pracy i wyjątki, takie jak urlopy.', icon: 'i-lucide-calendar-days', to: '/panel/schedules' })
+  }
+  if (access.value?.isAdmin) {
+    list.push({ title: 'Ustawienia salonu', description: 'Zmieniaj godziny otwarcia salonu.', icon: 'i-lucide-settings', to: '/panel/settings' })
+  }
+  return list
+})
 </script>
 
 <template>

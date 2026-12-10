@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.30",
+    "@internationalized/date": "^3.12.4",
     "@nuxt/ui": "^4.13.1",
     "better-auth": "^1.7.30",
     "better-sqlite3": "^13.2.0",

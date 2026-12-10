@@ -1,12 +1,14 @@
 <script setup lang="ts">
 const { salon } = useSalonOffer()
-// Independent requests, so the page waits for the slower one rather than for both in turn.
+// Independent requests, so the page waits for the slowest one rather than for each in turn.
 const [
   { data: services, error: servicesError },
-  { data: employees, error: employeesError }
+  { data: employees, error: employeesError },
+  { data: openingHours, error: openingHoursError }
 ] = await Promise.all([
   useFetch('/api/services', { default: () => [] }),
-  useFetch('/api/employees', { default: () => [] })
+  useFetch('/api/employees', { default: () => [] }),
+  useFetch('/api/opening-hours', { default: () => [] })
 ])
 
 useHead({ title: `${salon.name} | Skeddy` })
@@ -31,8 +33,9 @@ useSeoMeta({ description: salon.description })
     </div>
 
     <div class="grid gap-6">
-      <SalonDetails :salon="salon" />
-      <EmployeeList :employees="employees" :error="!!employeesError" />
+      <SalonDetails :salon="salon" :opening-hours="openingHours" :opening-hours-error="!!openingHoursError" />
+      <!-- Availability depends on the opening hours, so without them the list would show every day as unavailable. -->
+      <EmployeeList :employees="employees" :opening-hours="openingHours" :error="!!employeesError || !!openingHoursError" />
     </div>
   </UContainer>
 </template>

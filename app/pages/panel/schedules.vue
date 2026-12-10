@@ -1,0 +1,177 @@
+<script setup lang="ts">
+import type { EmployeeSchedule } from '~~/server/utils/schedules'
+import type { DateHours, TimeRange } from '~~/shared/utils/schedule-rules'
+
+definePageMeta({ layout: 'panel', middleware: 'schedules' })
+useHead({ title: 'Grafiki · Skeddy' })
+
+const toast = useToast()
+const route = useRoute()
+const [{ data: employees, error: employeesError }, { data: openingHours, error: openingHoursError }] = await Promise.all([
+  useFetch('/api/panel/schedules', { default: () => [] }),
+  useFetch('/api/opening-hours', { default: () => [] })
+])
+
+// Kept in the URL, so a reload or a shared link opens the same employee.
+const selectedId = computed({
+  get: () => {
+    const wanted = route.query.employee
+    return employees.value.find(entry => entry.id === wanted)?.id ?? employees.value[0]?.id
+  },
+  set: id => navigateTo({ query: { ...route.query, employee: id } }, { replace: true })
+})
+const employeeItems = computed(() => employees.value.map(entry => ({
+  label: `${entry.name} ${entry.last_name}`,
+  value: entry.id,
+  suffix: entry.active ? undefined : 'Nieaktywny'
+})))
+
+const { data: schedule, error: scheduleError } = await useFetch<EmployeeSchedule>(() => `/api/panel/schedules/${selectedId.value}`, {
+  immediate: !!selectedId.value,
+  watch: [selectedId]
+})
+const fullName = computed(() => schedule.value ? `${schedule.value.employee.name} ${schedule.value.employee.last_name}` : '')
+
+// Bumped whenever the server returns a schedule, so the week form starts again from what it stored.
+const weekKey = ref(0)
+watch(schedule, () => weekKey.value++)
+const weekSaving = ref(false)
+
+async function saveWeek(week: (TimeRange | null)[]) {
+  weekSaving.value = true
+  try {
+    schedule.value = await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/work-hours`, { method: 'PUT', body: week })
+    toast.add({ title: `Zapisano godziny: ${fullName.value}`, color: 'success', icon: 'i-lucide-check' })
+  } catch {
+    toast.add({ title: 'Nie udało się zapisać zmian. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
+  } finally {
+    weekSaving.value = false
+  }
+}
+
+// The modal keeps its content after closing, so the closing animation does not show another form.
+const editing = ref<DateHours>()
+const formOpen = ref(false)
+const formKey = ref(0)
+const formSaving = ref(false)
+const formModalOpen = computed({
+  get: () => formOpen.value,
+  set: (open) => {
+    if (open || !formSaving.value) formOpen.value = open
+  }
+})
+
+function openForm(override?: DateHours) {
+  editing.value = override
+  formKey.value++
+  formOpen.value = true
+}
+
+function overrideSaved(saved: EmployeeSchedule) {
+  const added = !editing.value
+  schedule.value = saved
+  formOpen.value = false
+  toast.add({ title: added ? 'Dodano wyjątek' : 'Zapisano wyjątek', color: 'success', icon: 'i-lucide-check' })
+}
+
+const removing = ref<DateHours>()
+const removeOpen = ref(false)
+const removeLoading = ref(false)
+
+function askToRemove(override: DateHours) {
+  removing.value = override
+  removeOpen.value = true
+}
+
+async function remove() {
+  removeLoading.value = true
+  try {
+    schedule.value = await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/overrides/${removing.value!.date}`, { method: 'DELETE' })
+    removeOpen.value = false
+    toast.add({ title: 'Usunięto wyjątek', color: 'success', icon: 'i-lucide-check' })
+  } catch {
+    toast.add({ title: 'Nie udało się usunąć wyjątku. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
+  } finally {
+    removeLoading.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="max-w-3xl space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <h1 class="text-2xl font-semibold">
+        Grafiki
+      </h1>
+      <USelectMenu
+        v-if="employees.length"
+        v-model="selectedId"
+        :items="employeeItems"
+        value-key="value"
+        :search-input="false"
+        aria-label="Pracownik"
+        icon="i-lucide-user"
+        class="w-64"
+      >
+        <template #item-trailing="{ item }">
+          <UBadge v-if="item.suffix" :label="item.suffix" color="neutral" variant="subtle" size="sm" />
+        </template>
+      </USelectMenu>
+    </div>
+
+    <UAlert v-if="employeesError || openingHoursError || scheduleError" color="error" variant="soft" icon="i-lucide-circle-alert" title="Nie udało się wczytać grafiku. Odśwież stronę." />
+
+    <UEmpty v-else-if="!employees.length" icon="i-lucide-calendar-clock" title="Nie ma jeszcze pracowników" description="Grafik ustawisz po dodaniu pracownika." />
+
+    <template v-else-if="schedule">
+      <UAlert
+        v-if="!schedule.employee.active"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-user-x"
+        :title="`${fullName} jest nieaktywny`"
+        description="Grafik nie pojawi się na stronie salonu, dopóki pracownik nie zostanie aktywowany."
+      />
+
+      <UPageCard title="Godziny tygodniowe" description="Powtarzają się co tydzień. Klienci umówią się tylko wtedy, gdy salon jest otwarty." variant="subtle">
+        <WeekHoursEditor :key="weekKey" :hours="schedule.work_hours" :opening-hours="openingHours" open-label="Pracuje" closed-label="Wolne" :saving="weekSaving" @save="saveWeek" />
+      </UPageCard>
+
+      <UPageCard title="Wyjątki" description="Zastępują godziny tygodniowe w wybranym dniu: dzień wolny albo inne godziny." variant="subtle">
+        <OverrideList :overrides="schedule.schedule_overrides">
+          <template #actions="{ override }">
+            <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" :aria-label="`Edytuj wyjątek: ${formatDate(override.date)}`" @click="openForm(override)" />
+            <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="`Usuń wyjątek: ${formatDate(override.date)}`" @click="askToRemove(override)" />
+          </template>
+        </OverrideList>
+        <template #footer>
+          <UButton label="Dodaj wyjątek" icon="i-lucide-plus" variant="outline" @click="openForm()" />
+        </template>
+      </UPageCard>
+    </template>
+
+    <UModal v-model:open="formModalOpen" :close="{ disabled: formSaving }" :title="editing ? `Edycja wyjątku: ${formatDate(editing.date)}` : `Nowy wyjątek: ${fullName}`">
+      <template #body>
+        <OverrideForm
+          v-if="selectedId"
+          :key="formKey"
+          v-model:saving="formSaving"
+          :employee-id="selectedId"
+          :override="editing"
+          :opening-hours="openingHours"
+          @saved="overrideSaved"
+          @cancel="formOpen = false"
+        />
+      </template>
+    </UModal>
+
+    <ConfirmDialog
+      v-model:open="removeOpen"
+      :title="`Usunąć wyjątek: ${removing ? formatDate(removing.date) : ''}?`"
+      description="W tym dniu znów będą obowiązywać godziny tygodniowe."
+      confirm-label="Usuń"
+      :loading="removeLoading"
+      @confirm="remove"
+    />
+  </div>
+</template>

@@ -45,6 +45,15 @@ export async function requirePermission(event: RequestEvent, permission: Permiss
   return user
 }
 
+/** For the employee's own pages: staff with an active employee profile. */
+export async function requireEmployee(event: RequestEvent) {
+  const user = await requireStaff(event)
+  if (!panelAccess(user).isEmployee) {
+    throw forbidden()
+  }
+  return user
+}
+
 /** What the panel shows the signed-in staff member: the admin sees everything, others what they were granted. */
 export function panelAccess(staff: { id: string, role?: string | null }) {
   const db = useDb()

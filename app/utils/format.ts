@@ -32,3 +32,10 @@ export function normalizeForSearch(text: string) {
     .replace(/ł/g, 'l')
     .trim()
 }
+
+const dateFormatter = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long' })
+
+/** "YYYY-MM-DD" as e.g. "śr., 17 grudnia". */
+export function formatDate(date: string) {
+  return dateFormatter.format(new Date(`${date}T00:00:00Z`))
+}

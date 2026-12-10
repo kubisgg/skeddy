@@ -28,13 +28,14 @@ process.env.BETTER_AUTH_URL ||= 'http://localhost:3000'
 const { eq } = await import('drizzle-orm')
 const { auth } = await import('../server/utils/auth.ts')
 const { useDb } = await import('../server/utils/db.ts')
-const { category, employee, employee_category, schedule_override, service, user: userTable, user_permission, work_hours } = await import('../server/database/schema.ts')
-const { salonToday } = await import('../server/utils/employees.ts')
-const { seedCategories, seedServices, seedStaff } = await import('./seed-data.ts')
+const { category, employee, employee_category, opening_hours, schedule_override, service, user: userTable, user_permission, work_hours } = await import('../server/database/schema.ts')
+const { salonToday } = await import('../shared/utils/schedule-rules.ts')
+const { seedCategories, seedOpeningHours, seedServices, seedStaff } = await import('./seed-data.ts')
 
 const db = useDb()
 const password = 'ZAQ!2wsx'
 
+db.insert(opening_hours).values(seedOpeningHours).run()
 const categoryIds = new Map(seedCategories.map(name => [name, db.insert(category).values({ name }).returning().get().id]))
 db.insert(service).values(seedServices.map(({ category: categoryName, ...details }) => ({ ...details, category_id: categoryIds.get(categoryName)! }))).run()
 console.log(`Created ${seedServices.length} services`)

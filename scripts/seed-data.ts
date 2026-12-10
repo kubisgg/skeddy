@@ -23,6 +23,9 @@ function week(weekdays: number[], start_time: string, end_time: string) {
   return weekdays.map(weekday => ({ weekday, start_time, end_time }))
 }
 
+// Matches the hours the public page showed before they moved to the database. Sunday is closed.
+export const seedOpeningHours = [...week([0, 1, 2, 3, 4], '10:00', '20:00'), ...week([5], '09:00', '16:00')]
+
 export const seedStaff: SeedStaff[] = [
   {
     email: 'admin@skeddy.local',
@@ -72,7 +75,8 @@ export const seedStaff: SeedStaff[] = [
     profile: {
       details: { job_title: 'Junior barber', rating_average: 4.3, rating_count: 58, active: true },
       categories: ['Hair'],
-      hours: week([1, 3, 5], '10:00', '18:00'),
+      // Sunday falls on a closed day, so the panel warns about it and the public calendar leaves it out.
+      hours: [...week([1, 3, 5], '10:00', '18:00'), ...week([6], '10:00', '14:00')],
       overrides: []
     }
   },
