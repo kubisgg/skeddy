@@ -224,6 +224,34 @@ describe('services archive', () => {
     expect(document.body.textContent).toContain('Zarchiwizować: Strzyżenie męskie?')
   })
 
+  it('refreshes instead of asking to retry when someone archived the service first', async () => {
+    api.archive.mockImplementation(() => {
+      throw createError({ statusCode: 409 })
+    })
+    await mountPage()
+    await askToArchiveHaircut()
+    confirmArchive()
+    await settle()
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Usługę „Strzyżenie męskie” ktoś w międzyczasie zmienił.', color: 'warning' }))
+    expect(addToast).not.toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
+    expect(document.body.textContent).not.toContain('Zarchiwizować: Strzyżenie męskie?')
+    expect(document.body.textContent).not.toContain('Edycja: Strzyżenie męskie')
+    expect(api.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('refreshes instead of asking to retry when someone restored the service first', async () => {
+    api.restore.mockImplementation(() => {
+      throw createError({ statusCode: 409 })
+    })
+    await mountPage()
+    await openArchive()
+    byLabel('Przywróć: Golenie brzytwą').click()
+    await settle()
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Usługę „Golenie brzytwą” ktoś w międzyczasie zmienił.', color: 'warning' }))
+    expect(addToast).not.toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
+    expect(api.list).toHaveBeenCalledTimes(2)
+  })
+
   it('restores a service and says it is inactive', async () => {
     api.restore.mockReturnValue({ ...shave, archived_at: null })
     await mountPage()

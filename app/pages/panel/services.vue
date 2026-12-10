@@ -77,6 +77,15 @@ const archiveLoading = ref(false)
 // The row whose restore request is running, so only its button spins.
 const restoringId = ref<number>()
 
+// 409: someone else archived or restored the service first, so retrying would fail the same way.
+function isConflict(error: unknown) {
+  return (error as { statusCode?: number }).statusCode === 409
+}
+
+function changedMeanwhile(service: PanelService) {
+  toast.add({ title: `Usługę „${service.name}” ktoś w międzyczasie zmienił.`, description: 'Lista została odświeżona.', color: 'warning', icon: 'i-lucide-refresh-cw' })
+}
+
 // Asked from the edit form; the confirmation opens on top of it.
 function askToArchive() {
   archiving.value = editing.value!
@@ -92,8 +101,15 @@ async function archive() {
     formOpen.value = false
     toast.add({ title: `Zarchiwizowano: ${service.name}`, description: 'Znajdziesz ją w zakładce Archiwum.', color: 'success', icon: 'i-lucide-archive' })
     await refresh()
-  } catch {
-    toast.add({ title: 'Nie udało się zarchiwizować usługi. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
+  } catch (error) {
+    if (!isConflict(error)) {
+      toast.add({ title: 'Nie udało się zarchiwizować usługi. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
+      return
+    }
+    archiveOpen.value = false
+    formOpen.value = false
+    changedMeanwhile(service)
+    await refresh()
   } finally {
     archiveLoading.value = false
   }
@@ -105,8 +121,13 @@ async function restore(service: PanelService) {
     await $fetch(`/api/panel/services/${service.id}/restore`, { method: 'POST' })
     toast.add({ title: `Przywrócono: ${service.name}`, description: 'Usługa jest nieaktywna. Włącz ją w edycji, gdy ma wrócić do oferty.', color: 'success', icon: 'i-lucide-archive-restore' })
     await refresh()
-  } catch {
-    toast.add({ title: 'Nie udało się przywrócić usługi. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
+  } catch (error) {
+    if (!isConflict(error)) {
+      toast.add({ title: 'Nie udało się przywrócić usługi. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
+      return
+    }
+    changedMeanwhile(service)
+    await refresh()
   } finally {
     restoringId.value = undefined
   }
