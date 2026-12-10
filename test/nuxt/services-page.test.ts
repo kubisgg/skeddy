@@ -6,7 +6,7 @@ import type { PanelService } from '~~/server/utils/services'
 
 const { addToast, api } = vi.hoisted(() => ({
   addToast: vi.fn(),
-  api: { list: vi.fn(), categories: vi.fn(), archive: vi.fn(), restore: vi.fn() }
+  api: { list: vi.fn(), categories: vi.fn(), archive: vi.fn(), restore: vi.fn(), restoreOther: vi.fn() }
 }))
 
 mockNuxtImport('useToast', () => () => ({ add: addToast }))
@@ -14,6 +14,7 @@ registerEndpoint('/api/panel/services', { method: 'GET', handler: () => api.list
 registerEndpoint('/api/panel/categories', () => api.categories())
 registerEndpoint('/api/panel/services/1/archive', { method: 'POST', handler: () => api.archive() })
 registerEndpoint('/api/panel/services/3/restore', { method: 'POST', handler: () => api.restore() })
+registerEndpoint('/api/panel/services/4/restore', { method: 'POST', handler: () => api.restoreOther() })
 
 const haircut: PanelService = { id: 1, name: 'Strzyżenie męskie', category_id: 1, category: 'Hair', price: 80, duration_minutes: 75, active: true, archived_at: null }
 const coloring: PanelService = { ...haircut, id: 2, name: 'Koloryzacja brody', price: 70, duration_minutes: 30, active: false }
@@ -27,6 +28,7 @@ beforeEach(() => {
   api.categories.mockReset().mockReturnValue([{ id: 1, name: 'Hair' }])
   api.archive.mockReset()
   api.restore.mockReset()
+  api.restoreOther.mockReset()
   clearNuxtData()
 })
 
@@ -261,6 +263,42 @@ describe('services archive', () => {
     expect(api.restore).toHaveBeenCalledOnce()
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Przywrócono: Golenie brzytwą', description: expect.stringContaining('nieaktywna') }))
     expect(api.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps each restore button busy until its own request finishes', async () => {
+    const blending: PanelService = { ...shave, id: 4, name: 'Kamuflaż siwizny' }
+    api.list.mockReturnValue([haircut, shave, blending])
+    let finishShave!: (value: unknown) => void
+    let finishBlending!: (value: unknown) => void
+    api.restore.mockReturnValue(new Promise((resolve) => {
+      finishShave = resolve
+    }))
+    api.restoreOther.mockReturnValue(new Promise((resolve) => {
+      finishBlending = resolve
+    }))
+    await mountPage()
+    await openArchive()
+
+    byLabel('Przywróć: Golenie brzytwą').click()
+    await settle()
+    byLabel('Przywróć: Kamuflaż siwizny').click()
+    await settle()
+    expect(byLabel('Przywróć: Golenie brzytwą').disabled).toBe(true)
+    expect(byLabel('Przywróć: Kamuflaż siwizny').disabled).toBe(true)
+
+    // A second click on a running restore must not send a duplicate request.
+    byLabel('Przywróć: Golenie brzytwą').click()
+    await settle()
+    expect(api.restore).toHaveBeenCalledOnce()
+
+    finishShave({ ...shave, archived_at: null })
+    await settle()
+    expect(byLabel('Przywróć: Golenie brzytwą').disabled).toBe(false)
+    expect(byLabel('Przywróć: Kamuflaż siwizny').disabled).toBe(true)
+
+    finishBlending({ ...blending, archived_at: null })
+    await settle()
+    expect(byLabel('Przywróć: Kamuflaż siwizny').disabled).toBe(false)
   })
 
   it('shows a toast when restoring fails', async () => {

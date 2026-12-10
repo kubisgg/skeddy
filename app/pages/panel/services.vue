@@ -74,8 +74,8 @@ async function outdated() {
 const archiving = ref<PanelService>()
 const archiveOpen = ref(false)
 const archiveLoading = ref(false)
-// The row whose restore request is running, so only its button spins.
-const restoringId = ref<number>()
+// Rows whose restore request is running; each one finishes on its own.
+const restoringIds = ref(new Set<number>())
 
 // 409: someone else archived or restored the service first, so retrying would fail the same way.
 function isConflict(error: unknown) {
@@ -116,7 +116,8 @@ async function archive() {
 }
 
 async function restore(service: PanelService) {
-  restoringId.value = service.id
+  if (restoringIds.value.has(service.id)) return
+  restoringIds.value.add(service.id)
   try {
     await $fetch(`/api/panel/services/${service.id}/restore`, { method: 'POST' })
     toast.add({ title: `Przywrócono: ${service.name}`, description: 'Usługa jest nieaktywna. Włącz ją w edycji, gdy ma wrócić do oferty.', color: 'success', icon: 'i-lucide-archive-restore' })
@@ -129,7 +130,7 @@ async function restore(service: PanelService) {
     changedMeanwhile(service)
     await refresh()
   } finally {
-    restoringId.value = undefined
+    restoringIds.value.delete(service.id)
   }
 }
 </script>
@@ -192,7 +193,7 @@ async function restore(service: PanelService) {
             variant="ghost"
             size="sm"
             :aria-label="`Przywróć: ${row.original.name}`"
-            :loading="restoringId === row.original.id"
+            :loading="restoringIds.has(row.original.id)"
             @click="restore(row.original)"
           />
         </template>
