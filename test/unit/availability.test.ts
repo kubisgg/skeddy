@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availableHours, ownHours, type Schedule } from '../../shared/utils/availability.ts'
+import { addDays, availableHours, bookingCutoff, earliestStart, freeSlots, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
 
 // Monday to Friday 10–20, Saturday 9–16, Sunday closed.
 const openingHours = [
@@ -60,5 +60,79 @@ describe('ownHours', () => {
     expect(ownHours('2030-01-07', schedule(overrides))).toEqual({ start_time: '07:00', end_time: '12:00' })
     expect(ownHours('2030-01-12', schedule(overrides))).toBeNull()
     expect(ownHours('2030-01-13', schedule(overrides))).toEqual({ start_time: '10:00', end_time: '14:00' })
+  })
+})
+
+describe('freeSlots', () => {
+  const hours = { start_time: '10:00', end_time: '12:00' }
+
+  it('offers every 15-minute start where the whole visit fits before the end', () => {
+    expect(freeSlots(hours, 45)).toEqual(['10:00', '10:15', '10:30', '10:45', '11:00', '11:15'])
+  })
+
+  it('offers the last start that ends exactly at closing, and nothing longer than the day', () => {
+    expect(freeSlots(hours, 120)).toEqual(['10:00'])
+    expect(freeSlots(hours, 125)).toEqual([])
+  })
+
+  it('has nothing on a day off', () => {
+    expect(freeSlots(null, 30)).toEqual([])
+  })
+
+  it('skips starts that would overlap a busy range, but allows touching it', () => {
+    expect(freeSlots(hours, 30, [{ start_time: '10:30', end_time: '11:00' }])).toEqual(['10:00', '11:00', '11:15', '11:30'])
+  })
+
+  it('drops starts before the earliest minute', () => {
+    expect(freeSlots(hours, 30, [], toMinutes('10:15'))).toEqual(['10:15', '10:30', '10:45', '11:00', '11:15', '11:30'])
+    expect(freeSlots(hours, 30, [], toMinutes('10:16'))).toEqual(['10:30', '10:45', '11:00', '11:15', '11:30'])
+  })
+
+  it('counts the grid from the start of the hours', () => {
+    expect(freeSlots({ start_time: '09:10', end_time: '10:00' }, 30)).toEqual(['09:10', '09:25'])
+  })
+})
+
+describe('salonMinutes', () => {
+  it('counts the minutes since midnight in the salon, whatever the time zone of the machine', () => {
+    expect(salonMinutes(new Date('2030-01-07T09:05:00Z'))).toBe(toMinutes('10:05'))
+    expect(salonMinutes(new Date('2030-07-07T22:30:00Z'))).toBe(toMinutes('00:30'))
+  })
+})
+
+describe('bookingCutoff', () => {
+  // Starts a visit may take on `date`, from a grid that covers the whole day.
+  function startsOn(date: string, now: string) {
+    return freeSlots({ start_time: '00:00', end_time: '23:59' }, 15, [], earliestStart(date, bookingCutoff(new Date(now))))
+  }
+
+  it('keeps a start exactly 30 minutes away, but not one 29 minutes and some seconds away', () => {
+    // 10:00 in the salon.
+    expect(startsOn('2030-01-07', '2030-01-07T09:00:00Z')[0]).toBe('10:30')
+    expect(startsOn('2030-01-07', '2030-01-07T09:00:59Z')[0]).toBe('10:45')
+  })
+
+  it('carries the lead time past midnight', () => {
+    // 23:45 in the salon: nothing is left today, and tomorrow starts at 00:15.
+    expect(startsOn('2030-01-07', '2030-01-07T22:45:00Z')).toEqual([])
+    expect(startsOn('2030-01-08', '2030-01-07T22:45:00Z')[0]).toBe('00:15')
+    expect(startsOn('2030-01-09', '2030-01-07T22:45:00Z')[0]).toBe('00:00')
+  })
+
+  it('counts real minutes when the clocks go forward', () => {
+    // 01:45 CET on 31 March 2030; at 02:00 the clocks jump to 03:00, so 30 minutes later it is 03:15.
+    expect(bookingCutoff(new Date('2030-03-31T00:45:00Z'))).toEqual({ date: '2030-03-31', minutes: toMinutes('03:15') })
+  })
+
+  it('leaves past dates no starts', () => {
+    expect(startsOn('2030-01-06', '2030-01-07T09:00:00Z')).toEqual([])
+  })
+})
+
+describe('addDays', () => {
+  it('moves across months, years and the DST change', () => {
+    expect(addDays('2030-01-30', 3)).toBe('2030-02-02')
+    expect(addDays('2030-12-31', 1)).toBe('2031-01-01')
+    expect(addDays('2030-03-30', 1)).toBe('2030-03-31')
   })
 })

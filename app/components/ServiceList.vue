@@ -1,7 +1,20 @@
 <script setup lang="ts">
+import type { PublicEmployee } from '~~/server/utils/employees'
 import type { PublicService } from '~~/server/utils/services'
 
-const props = defineProps<{ services: PublicService[], error?: boolean }>()
+const props = defineProps<{ services: PublicService[], employees: PublicEmployee[], error?: boolean, employeesError?: boolean }>()
+
+// The dialog keeps its content after closing, so the closing animation does not show another service.
+const booking = ref<PublicService>()
+const bookingOpen = ref(false)
+// Bumped on every open, so the dialog starts clean and loads fresh times even for the same service.
+const bookingKey = ref(0)
+
+function book(service: PublicService) {
+  booking.value = service
+  bookingKey.value++
+  bookingOpen.value = true
+}
 
 const query = ref('')
 
@@ -71,7 +84,7 @@ const resultLabel = computed(() => {
             <p class="text-[1.0625rem] font-bold whitespace-nowrap text-highlighted">
               {{ formatPrice(service.price) }}
             </p>
-            <UButton label="Umów" />
+            <UButton label="Umów" :aria-label="`Umów: ${service.name}`" @click="book(service)" />
           </div>
         </li>
       </ul>
@@ -85,5 +98,14 @@ const resultLabel = computed(() => {
         variant="soft"
       />
     </template>
+
+    <ServiceAvailability
+      v-if="booking"
+      :key="bookingKey"
+      v-model:open="bookingOpen"
+      :service="booking"
+      :employees="employees"
+      :employees-error="employeesError"
+    />
   </section>
 </template>

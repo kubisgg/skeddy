@@ -1,4 +1,4 @@
-import { weekdayOf, type DateHours, type TimeRange, type WeekdayHours } from './schedule-rules.ts'
+import { salonToday, weekdayOf, type DateHours, type TimeRange, type WeekdayHours } from './schedule-rules.ts'
 
 export interface Schedule {
   work_hours: WeekdayHours[]
@@ -26,4 +26,75 @@ export function availableHours(date: string, schedule: Schedule, openingHours: W
   const start_time = own.start_time > open.start_time ? own.start_time : open.start_time
   const end_time = own.end_time < open.end_time ? own.end_time : open.end_time
   return start_time < end_time ? { start_time, end_time } : null
+}
+
+/** Visits start on this grid, counted from the start of `availableHours`, so from the opening time when the employee starts earlier. */
+const slotStepMinutes = 15
+
+/** How far ahead clients can look for a free time; the employee calendar on the salon page shows the same days. */
+export const availabilityDays = 28
+
+/** A visit starts at least this long from now, so the client has time to get to the salon. */
+const bookingLeadMinutes = 30
+
+/** The date `days` after `date`, both "YYYY-MM-DD". */
+export function addDays(date: string, days: number) {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+const salonTimeFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+export function toMinutes(time: string) {
+  const [hours, minutes] = time.split(':').map(Number) as [number, number]
+  return hours * 60 + minutes
+}
+
+/** Minutes since midnight in the salon at `now`. */
+export function salonMinutes(now = new Date()) {
+  return toMinutes(salonTimeFormatter.format(now))
+}
+
+/** The salon date and minute from which visits may start. */
+export interface BookingCutoff {
+  date: string
+  minutes: number
+}
+
+/**
+ * `bookingLeadMinutes` from `now`, rounded up to a whole minute and read on the salon clock.
+ * Adding real time before converting keeps it right across midnight and DST changes.
+ */
+export function bookingCutoff(now = new Date()): BookingCutoff {
+  const cutoff = new Date(Math.ceil((now.getTime() + bookingLeadMinutes * 60_000) / 60_000) * 60_000)
+  return { date: salonToday(cutoff), minutes: salonMinutes(cutoff) }
+}
+
+/** The first minute of `date` a visit may start at; past the end of the day when the whole date is too soon. */
+export function earliestStart(date: string, cutoff: BookingCutoff) {
+  return date < cutoff.date ? 24 * 60 : date === cutoff.date ? cutoff.minutes : 0
+}
+
+function toTime(minutes: number) {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+}
+
+/**
+ * Start times ("HH:MM") on one day when a visit of `duration` minutes fits entirely inside `hours`
+ * and overlaps none of the `busy` ranges. Starts before `earliest` (minutes since midnight) are dropped.
+ */
+export function freeSlots(hours: TimeRange | null, duration: number, busy: TimeRange[] = [], earliest = 0): string[] {
+  if (!hours) {
+    return []
+  }
+  const taken = busy.map(range => [toMinutes(range.start_time), toMinutes(range.end_time)] as const)
+  const end = toMinutes(hours.end_time)
+  const slots: string[] = []
+  for (let start = toMinutes(hours.start_time); start + duration <= end; start += slotStepMinutes) {
+    const finish = start + duration
+    if (start >= earliest && !taken.some(([from, to]) => start < to && from < finish)) {
+      slots.push(toTime(start))
+    }
+  }
+  return slots
 }

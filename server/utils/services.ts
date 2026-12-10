@@ -67,11 +67,17 @@ function findService(tx: Transaction, id: number) {
   return toPanelService(selectServices(tx).where(eq(service.id, id)).get()!)
 }
 
+/** A service id from a route or query string, or undefined when it is not one. */
+export function parseServiceId(raw: unknown) {
+  // Only plain decimal ids: Number() would also read "0x7" or "7e0" as service 7.
+  const id = typeof raw === 'string' && /^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : Number.NaN
+  return Number.isSafeInteger(id) ? id : undefined
+}
+
 /** The stored service behind the raw route parameter `id`; anything but a known service id gives 404. */
 function requireService(tx: Transaction, id: string) {
-  // Only plain decimal ids: Number() would also read "0x7" or "7e0" as service 7.
-  const serviceId = /^[1-9]\d{0,15}$/.test(id) ? Number(id) : Number.NaN
-  const found = Number.isSafeInteger(serviceId)
+  const serviceId = parseServiceId(id)
+  const found = serviceId !== undefined
     ? tx.select({ id: service.id, archived_at: service.archived_at }).from(service).where(eq(service.id, serviceId)).get()
     : undefined
   if (!found) {

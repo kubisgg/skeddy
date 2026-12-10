@@ -61,7 +61,7 @@ describe('ServiceList', () => {
   }
 
   it('lists services with price and duration', async () => {
-    const wrapper = await mountSuspended(ServiceList, { props: { services: list } })
+    const wrapper = await mountSuspended(ServiceList, { props: { employees: [], services: list } })
     expect(names(wrapper)).toEqual(['Golenie brzytwą', 'Strzyżenie męskie', 'Strzyżenie dziecięce'])
     expect(wrapper.text().replace(/\s/g, ' ')).toContain('1 godz. 15 min')
     expect(wrapper.text().replace(/\s/g, ' ')).toContain('80 zł')
@@ -69,7 +69,7 @@ describe('ServiceList', () => {
   })
 
   it('filters by name ignoring case and Polish characters', async () => {
-    const wrapper = await mountSuspended(ServiceList, { props: { services: list } })
+    const wrapper = await mountSuspended(ServiceList, { props: { employees: [], services: list } })
     await wrapper.get('input[type="search"]').setValue('  STRZYZENIE ')
     expect(names(wrapper)).toEqual(['Strzyżenie męskie', 'Strzyżenie dziecięce'])
     await wrapper.get('input[type="search"]').setValue('brzytwa')
@@ -78,7 +78,7 @@ describe('ServiceList', () => {
   })
 
   it('shows an empty state that clears the search', async () => {
-    const wrapper = await mountSuspended(ServiceList, { props: { services: list } })
+    const wrapper = await mountSuspended(ServiceList, { props: { employees: [], services: list } })
     await wrapper.get('input[type="search"]').setValue(' koloryzacja ')
     expect(wrapper.text()).toContain('0 usług')
     expect(wrapper.text()).toContain('Żadna usługa nie pasuje do „koloryzacja”.')
@@ -89,13 +89,13 @@ describe('ServiceList', () => {
   })
 
   it('says when the salon has no services yet, without a search box', async () => {
-    const wrapper = await mountSuspended(ServiceList, { props: { services: [] } })
+    const wrapper = await mountSuspended(ServiceList, { props: { employees: [], services: [] } })
     expect(wrapper.text()).toContain('Ten salon nie ma jeszcze dodanych usług.')
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)
   })
 
   it('says when the services could not be loaded', async () => {
-    const wrapper = await mountSuspended(ServiceList, { props: { services: [], error: true } })
+    const wrapper = await mountSuspended(ServiceList, { props: { employees: [], services: [], error: true } })
     expect(wrapper.get('[role="alert"]').text()).toBe('Nie udało się wczytać usług. Odśwież stronę.')
     expect(wrapper.find('input[type="search"]').exists()).toBe(false)
   })
@@ -105,7 +105,7 @@ describe('ServiceList', () => {
     [14, 'usług'], [21, 'usług'], [22, 'usługi'], [112, 'usług'], [124, 'usługi']
   ])('uses the right plural for %d', async (count, word) => {
     const many = Array.from({ length: count }, (_, index) => ({ id: index, name: `Usługa ${index}`, category: 'Hair', price: 10, duration_minutes: 10 }))
-    const wrapper = await mountSuspended(ServiceList, { props: { services: many } })
+    const wrapper = await mountSuspended(ServiceList, { props: { employees: [], services: many } })
     expect(wrapper.get('[aria-live="polite"]').text()).toBe(`${count} ${word}`)
   })
 })
