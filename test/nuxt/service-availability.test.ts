@@ -180,13 +180,15 @@ describe('ServiceAvailability', () => {
     await mountDialog({ employees: [ola, ewa] })
     await chooseEmployee('Ola Nowak')
     await chooseEmployee('Ewa Nowak')
-    expect(document.body.querySelector('[aria-busy="true"]')).not.toBeNull()
+    // Inert, so neither a click nor the keyboard can pick the previous employee's time.
+    expect(document.body.querySelector('[aria-busy="true"]')!.hasAttribute('inert')).toBe(true)
     expect(slotButtons()).toHaveLength(2)
     expect(text()).not.toContain('Sprawdzamy wolne terminy')
 
     answerEwa(availability('ewa', [['2030-01-07', ['15:00']]]))
     await settle()
     expect(document.body.querySelector('[aria-busy="true"]')).toBeNull()
+    expect(document.body.querySelector('[inert]')).toBeNull()
     expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['15:00'])
   })
 

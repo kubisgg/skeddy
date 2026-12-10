@@ -149,8 +149,9 @@ function pickDate(value: unknown) {
         <div
           v-else-if="availability"
           class="flex flex-col gap-4 transition-opacity"
-          :class="{ 'pointer-events-none opacity-50': loading }"
+          :class="{ 'opacity-50': loading }"
           :aria-busy="loading"
+          :inert="loading"
         >
           <UCalendar
             :model-value="date"

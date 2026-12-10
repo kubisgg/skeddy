@@ -28,7 +28,7 @@ export function availableHours(date: string, schedule: Schedule, openingHours: W
   return start_time < end_time ? { start_time, end_time } : null
 }
 
-/** Visits start on this grid, counted from the start of the employee's hours. */
+/** Visits start on this grid, counted from the start of `availableHours`, so from the opening time when the employee starts earlier. */
 const slotStepMinutes = 15
 
 /** How far ahead clients can look for a free time; the employee calendar on the salon page shows the same days. */
