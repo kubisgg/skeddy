@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
+import { insecureOrigin, port } from './test/e2e/server.ts'
 
-const port = 3210
 const viewport = { width: 1440, height: 900 }
 
 export default defineConfig({
@@ -37,7 +37,7 @@ export default defineConfig({
       BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
       BETTER_AUTH_SECRET: 'e2e-secret-that-is-long-enough-for-better-auth',
       // The clipboard test opens the app under this name, because 127.0.0.1 counts as a secure context.
-      BETTER_AUTH_TRUSTED_ORIGINS: 'http://skeddy.test:3210',
+      BETTER_AUTH_TRUSTED_ORIGINS: insecureOrigin,
       // Dedicated header for parallel test isolation; keeps X-Forwarded-For untrusted.
       TRUSTED_IP_HEADER: 'x-e2e-client-ip'
     },
