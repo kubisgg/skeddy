@@ -146,49 +146,50 @@ function pickDate(value: unknown) {
           variant="soft"
         />
 
-        <div
-          v-else-if="availability"
-          class="flex flex-col gap-4 transition-opacity"
-          :class="{ 'opacity-50': loading }"
-          :aria-busy="loading"
-          :inert="loading"
-        >
-          <UCalendar
-            :model-value="date"
-            :min-value="minValue"
-            :max-value="maxValue"
-            :is-date-unavailable="isDateUnavailable"
-            prevent-deselect
-            locale="pl-PL"
-            :week-starts-on="1"
-            class="self-center"
-            @update:model-value="pickDate"
-          />
+        <div v-else-if="availability" :aria-busy="loading">
+          <!-- Outside the inert part, which screen readers skip. -->
+          <p v-if="loading" class="sr-only" role="status">
+            Sprawdzamy wolne terminy…
+          </p>
+          <div class="flex flex-col gap-4 transition-opacity" :class="{ 'opacity-50': loading }" :inert="loading">
+            <UCalendar
+              :key="availability.employee.id"
+              :model-value="date"
+              :min-value="minValue"
+              :max-value="maxValue"
+              :is-date-unavailable="isDateUnavailable"
+              prevent-deselect
+              locale="pl-PL"
+              :week-starts-on="1"
+              class="self-center"
+              @update:model-value="pickDate"
+            />
 
-          <div v-if="date">
-            <h3 class="mb-2 text-sm font-medium text-highlighted">
-              Wolne godziny: {{ formatDate(date.toString()) }}
-            </h3>
-            <div class="grid grid-cols-4 gap-2 sm:grid-cols-5" role="group" aria-label="Wolne godziny">
-              <UButton
-                v-for="time in slots"
-                :key="time"
-                :label="time"
-                :variant="slot === time ? 'solid' : 'outline'"
-                :color="slot === time ? 'primary' : 'neutral'"
-                :aria-pressed="slot === time"
-                class="justify-center"
-                @click="slot = time"
-              />
+            <div v-if="date">
+              <h3 class="mb-2 text-sm font-medium text-highlighted">
+                Wolne godziny: {{ formatDate(date.toString()) }}
+              </h3>
+              <div class="grid grid-cols-4 gap-2 sm:grid-cols-5" role="group" aria-label="Wolne godziny">
+                <UButton
+                  v-for="time in slots"
+                  :key="time"
+                  :label="time"
+                  :variant="slot === time ? 'solid' : 'outline'"
+                  :color="slot === time ? 'primary' : 'neutral'"
+                  :aria-pressed="slot === time"
+                  class="justify-center"
+                  @click="slot = time"
+                />
+              </div>
+              <p v-if="!slots.length" class="text-sm text-muted">
+                Tego dnia nie ma już wolnych godzin.
+              </p>
             </div>
-            <p v-if="!slots.length" class="text-sm text-muted">
-              Tego dnia nie ma już wolnych godzin.
+
+            <p v-if="date && slot" class="rounded-md bg-elevated p-3 text-sm" aria-live="polite">
+              Wybrany termin: <strong>{{ formatDate(date.toString()) }}, {{ slot }}</strong> u {{ employeeName }}.
             </p>
           </div>
-
-          <p v-if="date && slot" class="rounded-md bg-elevated p-3 text-sm" aria-live="polite">
-            Wybrany termin: <strong>{{ formatDate(date.toString()) }}, {{ slot }}</strong> u {{ employeeName }}.
-          </p>
         </div>
       </div>
     </template>

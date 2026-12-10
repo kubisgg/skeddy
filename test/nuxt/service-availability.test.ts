@@ -57,6 +57,10 @@ function slotButtons() {
   return [...document.body.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Wolne godziny"] button')]
 }
 
+function nextMonthButton() {
+  return [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(button => /^(Next month|Następny miesiąc)$/.test(button.getAttribute('aria-label') ?? ''))!
+}
+
 async function chooseEmployee(name: string) {
   document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[role="combobox"]')!.click()
   await settle()
@@ -181,14 +185,60 @@ describe('ServiceAvailability', () => {
     await chooseEmployee('Ola Nowak')
     await chooseEmployee('Ewa Nowak')
     // Inert, so neither a click nor the keyboard can pick the previous employee's time.
-    expect(document.body.querySelector('[aria-busy="true"]')!.hasAttribute('inert')).toBe(true)
+    expect(document.body.querySelector('[aria-busy="true"] [inert]')).not.toBeNull()
     expect(slotButtons()).toHaveLength(2)
-    expect(text()).not.toContain('Sprawdzamy wolne terminy')
+    // Screen readers skip the inert calendar, so the loading message stays for them, outside it.
+    const status = document.body.querySelector('[aria-busy="true"] > [role="status"]')!
+    expect(status.textContent?.trim()).toBe('Sprawdzamy wolne terminy…')
+    expect(status.closest('[inert]')).toBeNull()
 
     answerEwa(availability('ewa', [['2030-01-07', ['15:00']]]))
     await settle()
     expect(document.body.querySelector('[aria-busy="true"]')).toBeNull()
     expect(document.body.querySelector('[inert]')).toBeNull()
+    expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['15:00'])
+  })
+
+  it('opens the new employee\'s first free month even when the client paged the calendar away', async () => {
+    const lateJanuary = (employeeId: string) => availability(employeeId, [['2030-01-30', ['10:00']], ['2030-01-31', []], ['2030-02-01', []], ['2030-02-02', ['11:00']]])
+    api.availability.mockImplementation(({ employee_id }: { employee_id: string }) => lateJanuary(employee_id))
+    await mountDialog({ employees: [ola, ewa] })
+    await chooseEmployee('Ola Nowak')
+    nextMonthButton().click()
+    await settle()
+    expect(text()).toContain('luty 2030')
+
+    await chooseEmployee('Ewa Nowak')
+    expect(text()).toContain('styczeń 2030')
+    expect(text()).not.toContain('luty 2030')
+    expect(text()).toContain('Wolne godziny: śr., 30 stycznia')
+  })
+
+  it('drops the previous employee\'s calendar when switching fails, and loads again on retry', async () => {
+    let ewaDown = true
+    let answerEwa!: (value: unknown) => void
+    api.availability.mockImplementation(({ employee_id }: { employee_id: string }) => {
+      if (employee_id === 'ola') return olaWeek
+      if (ewaDown) throw createError({ statusCode: 500 })
+      return new Promise((resolve) => {
+        answerEwa = resolve
+      })
+    })
+    await mountDialog({ employees: [ola, ewa] })
+    await chooseEmployee('Ola Nowak')
+    await chooseEmployee('Ewa Nowak')
+    expect(text()).toContain('Nie udało się wczytać wolnych terminów.')
+    expect(slotButtons()).toHaveLength(0)
+
+    ewaDown = false
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(button => button.textContent?.trim() === 'Spróbuj ponownie')!.click()
+    await settle()
+    // Ola's times are gone, so the retry shows the plain loading message rather than a stale calendar.
+    expect(text()).toContain('Sprawdzamy wolne terminy…')
+    expect(slotButtons()).toHaveLength(0)
+
+    answerEwa(availability('ewa', [['2030-01-07', ['15:00']]]))
+    await settle()
     expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['15:00'])
   })
 
