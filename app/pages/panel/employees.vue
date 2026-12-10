@@ -58,7 +58,13 @@ async function saved({ employee, password }: { employee: PanelEmployee, password
   if (password) {
     reveal(fullName(employee), password)
   }
-  await refresh()
+  // The owner may have changed their own profile, e.g. deactivated it, which changes what the panel offers them.
+  const refreshAccess = employee.id === session.value.data?.user.id
+    ? $fetch('/api/panel/me').then((access) => {
+        usePanelAccess().value = access
+      })
+    : undefined
+  await Promise.all([refresh(), refreshAccess])
 }
 
 const resetting = ref<PanelEmployee>()
