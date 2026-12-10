@@ -11,6 +11,9 @@ const navigation = computed(() => {
   if (access.value?.isAdmin) {
     salon.push({ label: 'Pracownicy', icon: 'i-lucide-users', to: '/panel/employees' })
   }
+  if (access.value?.permissions.includes('services')) {
+    salon.push({ label: 'Usługi', icon: 'i-lucide-scissors', to: '/panel/services' })
+  }
   return panelNavigation(personal, salon)
 })
 </script>

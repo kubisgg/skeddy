@@ -50,6 +50,21 @@ CREATE TABLE `schedule_override` (
 	CONSTRAINT "schedule_override_time_check" CHECK(("schedule_override"."start_time" is null and "schedule_override"."end_time" is null) or coalesce("schedule_override"."start_time" < "schedule_override"."end_time", false))
 );
 --> statement-breakpoint
+CREATE TABLE `service` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text NOT NULL,
+	`category_id` integer NOT NULL,
+	`price` integer NOT NULL,
+	`duration_minutes` integer NOT NULL,
+	`active` integer DEFAULT true NOT NULL,
+	`archived_at` integer,
+	FOREIGN KEY (`category_id`) REFERENCES `category`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "service_price_check" CHECK("service"."price" >= 0),
+	CONSTRAINT "service_duration_check" CHECK("service"."duration_minutes" > 0),
+	CONSTRAINT "service_archived_check" CHECK("service"."archived_at" is null or "service"."active" = 0)
+);
+--> statement-breakpoint
+CREATE INDEX `service_category_id_idx` ON `service` (`category_id`);--> statement-breakpoint
 CREATE TABLE `session` (
 	`id` text PRIMARY KEY NOT NULL,
 	`expires_at` integer NOT NULL,

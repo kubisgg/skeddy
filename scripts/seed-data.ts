@@ -90,3 +90,24 @@ export const seedStaff: SeedStaff[] = [
     }
   }
 ]
+
+interface SeedService {
+  name: string
+  category: SeedCategory
+  price: number
+  duration_minutes: number
+  active: boolean
+}
+
+export const seedServices: SeedService[] = [
+  { name: "Men's haircut", category: 'Hair', price: 80, duration_minutes: 45, active: true },
+  { name: 'Skin fade', category: 'Hair', price: 90, duration_minutes: 50, active: true },
+  { name: 'Clipper cut', category: 'Hair', price: 60, duration_minutes: 30, active: true },
+  { name: 'Long hair cut', category: 'Hair', price: 100, duration_minutes: 60, active: true },
+  { name: 'Beard trim', category: 'Beard', price: 60, duration_minutes: 30, active: true },
+  { name: 'Hot towel shave', category: 'Beard', price: 70, duration_minutes: 40, active: true },
+  { name: 'Haircut and beard', category: 'Hair', price: 130, duration_minutes: 75, active: true },
+  { name: 'Beard coloring', category: 'Coloring', price: 70, duration_minutes: 30, active: false },
+  { name: "Kids' haircut (under 12)", category: 'Hair', price: 50, duration_minutes: 30, active: true },
+  { name: 'Grey blending', category: 'Coloring', price: 80, duration_minutes: 30, active: true }
+]

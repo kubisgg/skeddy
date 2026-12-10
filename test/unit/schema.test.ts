@@ -51,6 +51,21 @@ describe('schema', () => {
     }
   })
 
+  it('keeps a category while a service uses it, and rejects a negative price, an empty duration or an active archived service', () => {
+    const { id: categoryId } = db.insert(schema.category).values({ name: 'Service category' }).returning().get()
+    const service = { name: 'Strzyżenie', category_id: categoryId, price: 80, duration_minutes: 45 }
+    db.insert(schema.service).values(service).run()
+
+    expect(() => db.delete(schema.category).where(eq(schema.category.id, categoryId)).run()).toThrow(/FOREIGN KEY/)
+    expect(() => db.insert(schema.service).values({ ...service, price: -1 }).run()).toThrow(/service_price_check/)
+    expect(() => db.insert(schema.service).values({ ...service, duration_minutes: 0 }).run()).toThrow(/service_duration_check/)
+    expect(() => db.insert(schema.service).values({ ...service, archived_at: new Date() }).run()).toThrow(/service_archived_check/)
+    expect(() => db.insert(schema.service).values({ ...service, active: false, archived_at: new Date() }).run()).not.toThrow()
+    const config = getTableConfig(schema.service)
+    expect(config.foreignKeys.map(foreignKey => getTableConfig(foreignKey.reference().foreignTable).name)).toEqual(['category'])
+    expect(config.indexes.map(index => index.config.name)).toEqual(['service_category_id_idx'])
+  })
+
   it('indexes verification identifiers', () => {
     expect(getTableConfig(schema.verification).indexes.map(index => index.config.name)).toEqual(['verification_identifier_idx'])
   })

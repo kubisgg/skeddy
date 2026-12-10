@@ -49,15 +49,24 @@ describe('panel layout', () => {
     expect(wrapper.get('a[href="/"]').text()).toBe('Strona salonu')
   })
 
-  it('links the admin to the employees without a section heading', async () => {
+  it('links the admin to the employees and services without a section heading', async () => {
     usePanelAccess().value = { ...admin, permissions: [...admin.permissions] }
     const wrapper = await mountLayout()
     expect(wrapper.get('a[href="/panel/employees"]').text()).toBe('Pracownicy')
+    expect(wrapper.get('a[href="/panel/services"]').text()).toBe('Usługi')
     expect(wrapper.text()).not.toContain('Salon')
   })
 
-  it('has no employees link for other staff', async () => {
+  it('has no employees or services link for other staff', async () => {
     const wrapper = await mountLayout()
+    expect(wrapper.find('a[href="/panel/employees"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/panel/services"]').exists()).toBe(false)
+  })
+
+  it('links staff with the services permission to the services only', async () => {
+    usePanelAccess().value = { ...employee, permissions: ['services'] }
+    const wrapper = await mountLayout()
+    expect(wrapper.get('a[href="/panel/services"]').text()).toBe('Usługi')
     expect(wrapper.find('a[href="/panel/employees"]').exists()).toBe(false)
   })
 
@@ -100,6 +109,14 @@ describe('panel page', () => {
     expect(wrapper.get('h1').text()).toBe('Panel')
     expect(wrapper.text()).toContain('Witaj, Anna.')
     expect(wrapper.get('a[href="/panel/employees"]').attributes('aria-label')).toBe('Pracownicy')
+    expect(wrapper.get('a[href="/panel/services"]').attributes('aria-label')).toBe('Usługi')
+  })
+
+  it('shows only the services section to staff with that permission', async () => {
+    usePanelAccess().value = { ...employee, permissions: ['services'] }
+    const wrapper = await mountSuspended(PanelPage)
+    expect(wrapper.find('a[href="/panel/employees"]').exists()).toBe(false)
+    expect(wrapper.get('a[href="/panel/services"]').attributes('aria-label')).toBe('Usługi')
   })
 
   it.each([['an employee without sections', employee], ['unknown access', null]])('shows an empty state for %s', async (_, access) => {

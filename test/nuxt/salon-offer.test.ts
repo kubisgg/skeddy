@@ -7,12 +7,12 @@ import SalonDetails from '~/components/SalonDetails.vue'
 import SalonGallery from '~/components/SalonGallery.vue'
 import ServiceList from '~/components/ServiceList.vue'
 import StarRating from '~/components/StarRating.vue'
-import type { Service } from '~/composables/useSalonOffer'
 import { useSalonOffer } from '~/composables/useSalonOffer'
 import salonData from '~/data/salon.json'
 import type { PublicEmployee } from '~~/server/utils/employees'
+import type { PublicService } from '~~/server/utils/services'
 
-const { salon, services } = useSalonOffer()
+const { salon } = useSalonOffer()
 
 // weekday 0 is Monday: Tuesday, Thursday and Saturday, like a part-time barber.
 const marek: PublicEmployee = {
@@ -37,25 +37,18 @@ afterEach(() => {
 })
 
 describe('useSalonOffer', () => {
-  it('returns only active services', () => {
-    const inactive = salonData.services.filter(service => !service.active).map(service => service.id)
-    expect(inactive).toEqual(['beard-coloring'])
-    expect(services.map(service => service.id)).not.toContain('beard-coloring')
-    expect(services).toHaveLength(salonData.services.length - 1)
-  })
-
-  it('keeps the remaining salon details', () => {
-    expect(salon).not.toHaveProperty('services')
+  it('returns the salon details, which no longer hold services or employees', () => {
+    expect(salonData).not.toHaveProperty('services')
     expect(salonData).not.toHaveProperty('employees')
     expect(salon).toMatchObject({ name: 'Barber Odra', address: { city: 'Wrocław' } })
   })
 })
 
 describe('ServiceList', () => {
-  const list: Service[] = [
-    { id: 'a', name: 'Golenie brzytwą', price: 70, durationMinutes: 40, active: true },
-    { id: 'b', name: 'Strzyżenie męskie', price: 80, durationMinutes: 75, active: true },
-    { id: 'c', name: 'Strzyżenie dziecięce', price: 50, durationMinutes: 30, active: true }
+  const list: PublicService[] = [
+    { id: 1, name: 'Golenie brzytwą', category: 'Beard', price: 70, duration_minutes: 40 },
+    { id: 2, name: 'Strzyżenie męskie', category: 'Hair', price: 80, duration_minutes: 75 },
+    { id: 3, name: 'Strzyżenie dziecięce', category: 'Hair', price: 50, duration_minutes: 30 }
   ]
 
   function names(wrapper: { findAll: (selector: 'h3') => { text: () => string }[] }) {
@@ -90,11 +83,23 @@ describe('ServiceList', () => {
     expect(names(wrapper)).toHaveLength(3)
   })
 
+  it('says when the salon has no services yet, without a search box', async () => {
+    const wrapper = await mountSuspended(ServiceList, { props: { services: [] } })
+    expect(wrapper.text()).toContain('Ten salon nie ma jeszcze dodanych usług.')
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
+  })
+
+  it('says when the services could not be loaded', async () => {
+    const wrapper = await mountSuspended(ServiceList, { props: { services: [], error: true } })
+    expect(wrapper.get('[role="alert"]').text()).toBe('Nie udało się wczytać usług. Odśwież stronę.')
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false)
+  })
+
   it.each([
     [1, 'usługa'], [2, 'usługi'], [4, 'usługi'], [5, 'usług'], [11, 'usług'], [12, 'usług'],
     [14, 'usług'], [21, 'usług'], [22, 'usługi'], [112, 'usług'], [124, 'usługi']
   ])('uses the right plural for %d', async (count, word) => {
-    const many = Array.from({ length: count }, (_, index) => ({ id: `s${index}`, name: `Usługa ${index}`, price: 10, durationMinutes: 10, active: true }))
+    const many = Array.from({ length: count }, (_, index) => ({ id: index, name: `Usługa ${index}`, category: 'Hair', price: 10, duration_minutes: 10 }))
     const wrapper = await mountSuspended(ServiceList, { props: { services: many } })
     expect(wrapper.get('[aria-live="polite"]').text()).toBe(`${count} ${word}`)
   })
