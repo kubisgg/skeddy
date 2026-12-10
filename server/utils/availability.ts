@@ -1,9 +1,11 @@
 import { and, asc, eq, gte } from 'drizzle-orm'
-import { employee, employee_category, schedule_override, service, user, work_hours } from '../database/schema.ts'
-import { availabilityDays, availableHours, bookingLeadMinutes, freeSlots, salonMinutes } from '../../shared/utils/availability.ts'
+import { employee_category, schedule_override, service, work_hours } from '../database/schema.ts'
+import { addDays, availabilityDays, availableHours, bookingCutoff, earliestStart, freeSlots } from '../../shared/utils/availability.ts'
 import { salonToday, type TimeRange } from '../../shared/utils/schedule-rules.ts'
 import { useDb } from './db.ts'
+import { findActiveEmployee } from './employees.ts'
 import { listOpeningHours } from './schedules.ts'
+import { parseServiceId } from './services.ts'
 
 function notFound(message: string) {
   return createError({ statusCode: 404, statusMessage: 'Not Found', message })
@@ -23,24 +25,16 @@ function findBookableService(id: number) {
 }
 
 function findBookableEmployee(id: string, categoryId: number) {
-  const db = useDb()
-  const found = db.select({ id: employee.user_id, name: user.name, last_name: user.last_name })
-    .from(employee).innerJoin(user, eq(user.id, employee.user_id))
-    .where(and(eq(employee.user_id, id), eq(employee.active, true))).get()
+  const found = findActiveEmployee(id)
   if (!found) {
     throw notFound('No such employee')
   }
-  const performs = db.select().from(employee_category)
+  const performs = useDb().select().from(employee_category)
     .where(and(eq(employee_category.employee_id, id), eq(employee_category.category_id, categoryId))).get()
   if (!performs) {
     throw notFound('The employee does not perform this service')
   }
   return found
-}
-
-function dateInDays(today: string, days: number) {
-  const [year, month, day] = today.split('-').map(Number) as [number, number, number]
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
 /**
@@ -49,13 +43,14 @@ function dateInDays(today: string, days: number) {
  */
 export function readAvailability(query: { service_id?: unknown, employee_id?: unknown }, now = new Date()) {
   const { service_id, employee_id } = query
-  if (typeof service_id !== 'string' || !/^[1-9]\d{0,15}$/.test(service_id)) {
+  const serviceId = parseServiceId(service_id)
+  if (serviceId === undefined) {
     throw badRequest('service_id must be a service id')
   }
   if (typeof employee_id !== 'string' || !employee_id) {
     throw badRequest('employee_id must be an employee id')
   }
-  const bookable = findBookableService(Number(service_id))
+  const bookable = findBookableService(serviceId)
   const staff = findBookableEmployee(employee_id, bookable.category_id)
 
   const db = useDb()
@@ -71,12 +66,12 @@ export function readAvailability(query: { service_id?: unknown, employee_id?: un
   const openingHours = listOpeningHours()
   // There are no bookings yet (#7); once there are, the employee's visits on each date go here.
   const busy: TimeRange[] = []
-  const earliestToday = salonMinutes(now) + bookingLeadMinutes
+  const cutoff = bookingCutoff(now)
 
   const days = Array.from({ length: availabilityDays }, (_, offset) => {
-    const date = dateInDays(today, offset)
+    const date = addDays(today, offset)
     const hours = availableHours(date, schedule, openingHours)
-    return { date, slots: freeSlots(hours, bookable.duration_minutes, busy, offset === 0 ? earliestToday : 0) }
+    return { date, slots: freeSlots(hours, bookable.duration_minutes, busy, earliestStart(date, cutoff)) }
   })
 
   return {

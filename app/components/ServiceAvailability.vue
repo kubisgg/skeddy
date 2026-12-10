@@ -22,13 +22,18 @@ let request = 0
 
 async function load() {
   const id = employeeId.value
-  availability.value = undefined
-  date.value = undefined
+  const current = ++request
   slot.value = undefined
   failed.value = undefined
-  if (!id) return
-  const current = ++request
+  if (!id) {
+    availability.value = undefined
+    date.value = undefined
+    loading.value = false
+    return
+  }
+  // The previous employee's calendar stays, dimmed, until the new times arrive, so the dialog keeps its height.
   loading.value = true
+  now.value = new Date()
   try {
     const result = await $fetch('/api/availability', { query: { service_id: props.service.id, employee_id: id } })
     if (current !== request) return
@@ -36,28 +41,38 @@ async function load() {
     const first = [...slotsByDate.value].find(([, times]) => times.length)
     date.value = first ? parseDate(first[0]) : undefined
   } catch (error) {
-    if (current === request) failed.value = (error as { statusCode?: number }).statusCode === 404 ? 'gone' : 'error'
+    if (current !== request) return
+    availability.value = undefined
+    date.value = undefined
+    failed.value = (error as { statusCode?: number }).statusCode === 404 ? 'gone' : 'error'
   } finally {
     if (current === request) loading.value = false
   }
 }
 
 // The times come in once, so the dialog drops those that pass or come too close while it stays open.
+// ServiceList keeps the last dialog mounted after it closes, so the clock only ticks while it is open.
 const now = ref(new Date())
-const timer = setInterval(() => {
+let timer: ReturnType<typeof setInterval> | undefined
+watch(open, (isOpen) => {
+  clearInterval(timer)
+  timer = undefined
+  if (!isOpen) return
   now.value = new Date()
-}, 60_000)
+  timer = setInterval(() => {
+    now.value = new Date()
+  }, 60_000)
+}, { immediate: true })
 onScopeDispose(() => clearInterval(timer))
 
 const slotsByDate = computed(() => {
-  const today = salonToday(now.value)
-  const earliest = salonMinutes(now.value) + bookingLeadMinutes
+  const cutoff = bookingCutoff(now.value)
   return new Map((availability.value?.days ?? []).map(day => [
     day.date,
-    day.date < today ? [] : day.date === today ? day.slots.filter(time => toMinutes(time) >= earliest) : day.slots
+    day.slots.filter(time => toMinutes(time) >= earliestStart(day.date, cutoff))
   ]))
 })
-const hasFreeDays = computed(() => availability.value?.days.some(day => day.slots.length) ?? false)
+const hasFreeDays = computed(() => [...slotsByDate.value.values()].some(times => times.length))
 const minValue = computed(() => availability.value ? parseDate(availability.value.days[0]!.date) : undefined)
 const maxValue = computed(() => availability.value ? parseDate(availability.value.days.at(-1)!.date) : undefined)
 const slots = computed(() => date.value ? slotsByDate.value.get(date.value.toString()) ?? [] : [])
@@ -74,7 +89,10 @@ function isDateUnavailable(value: DateValue) {
 }
 
 function pickDate(value: unknown) {
-  date.value = value as DateValue | undefined
+  const picked = value as DateValue | undefined
+  // The calendar reports a click on the selected day too, which must keep the chosen time.
+  if (picked?.toString() === date.value?.toString()) return
+  date.value = picked
   slot.value = undefined
 }
 </script>
@@ -99,7 +117,7 @@ function pickDate(value: unknown) {
           Wybierz pracownika, aby zobaczyć wolne terminy.
         </p>
 
-        <p v-else-if="loading" class="text-sm text-muted" role="status">
+        <p v-else-if="loading && !hasFreeDays" class="text-sm text-muted" role="status">
           Sprawdzamy wolne terminy…
         </p>
 
@@ -128,7 +146,12 @@ function pickDate(value: unknown) {
           variant="soft"
         />
 
-        <template v-else-if="availability">
+        <div
+          v-else-if="availability"
+          class="flex flex-col gap-4 transition-opacity"
+          :class="{ 'pointer-events-none opacity-50': loading }"
+          :aria-busy="loading"
+        >
           <UCalendar
             :model-value="date"
             :min-value="minValue"
@@ -165,7 +188,7 @@ function pickDate(value: unknown) {
           <p v-if="date && slot" class="rounded-md bg-elevated p-3 text-sm" aria-live="polite">
             Wybrany termin: <strong>{{ formatDate(date.toString()) }}, {{ slot }}</strong> u {{ employeeName }}.
           </p>
-        </template>
+        </div>
       </div>
     </template>
   </UModal>

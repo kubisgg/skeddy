@@ -1,6 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { admin, logIn, signInWithApi } from './accounts.ts'
+import { addEmployee, logIn } from './accounts.ts'
 
 // Seeded with the schedules permission but without the admin role.
 const scheduler = { email: 'oliver@skeddy.local' }
@@ -22,17 +22,6 @@ function dayLabel(date: Date, hours: string | null) {
 }
 
 // Tests share one database, so the schedule is edited for an employee the test adds through the API.
-async function addEmployee(page: Page, testInfo: { workerIndex: number }) {
-  await signInWithApi(page, admin.email)
-  const lastName = `Grafik${testInfo.workerIndex}${Date.now()}`
-  const response = await page.request.post('/api/panel/employees', {
-    data: { name: 'Nina', last_name: lastName, email: `${lastName.toLowerCase()}@skeddy.test`, job_title: 'Barber', category_ids: [], active: true, permissions: [] }
-  })
-  expect(response.ok()).toBe(true)
-  await page.context().clearCookies()
-  return `Nina ${lastName}`
-}
-
 /** Types into a Nuxt UI time field: its segments take digits and move on by themselves. */
 async function typeTime(field: Locator, time: string) {
   await field.getByRole('spinbutton').first().click()

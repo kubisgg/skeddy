@@ -82,6 +82,7 @@ describe('readAvailability', () => {
   it.each([
     ['no service', {}, 400, 'service_id must be a service id'],
     ['a malformed service id', { service_id: '0x1', employee_id: 'ola' }, 400, 'service_id must be a service id'],
+    ['a service id past the safe integers', { service_id: '9007199254740993', employee_id: 'ola' }, 400, 'service_id must be a service id'],
     ['no employee', { service_id: '1' }, 400, 'employee_id must be an employee id'],
     ['an unknown service', { service_id: '999999', employee_id: 'ola' }, 404, 'No such service'],
     ['an unknown employee', { service_id: 'HAIRCUT', employee_id: 'nobody' }, 404, 'No such employee'],

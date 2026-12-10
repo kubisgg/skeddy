@@ -4,7 +4,6 @@ import type { WeekdayHours } from '~~/shared/utils/schedule-rules'
 
 const props = defineProps<{ employee: PublicEmployee, openingHours: WeekdayHours[] }>()
 
-const DAYS_AHEAD = 28
 const WEEKDAY_SHORT = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd']
 
 const longFormatter = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
@@ -21,10 +20,11 @@ const open = ref(false)
 
 const days = computed<Day[]>(() => {
   if (!open.value) return []
-  const [year, month, day] = salonToday().split('-').map(Number) as [number, number, number]
-  return Array.from({ length: DAYS_AHEAD }, (_, offset) => {
-    const date = new Date(Date.UTC(year, month - 1, day + offset))
-    const times = availableHours(date.toISOString().slice(0, 10), props.employee, props.openingHours)
+  const today = salonToday()
+  return Array.from({ length: availabilityDays }, (_, offset) => {
+    const isoDate = addDays(today, offset)
+    const date = new Date(`${isoDate}T00:00:00Z`)
+    const times = availableHours(isoDate, props.employee, props.openingHours)
     const hours = times ? formatHours(times) : null
     return {
       date,
@@ -59,7 +59,7 @@ const availableCount = computed(() => days.value.filter(day => day.hours).length
           {{ employee.name }} {{ employee.last_name }}
         </p>
         <p class="text-sm text-muted">
-          {{ rangeLabel }} · dostępny {{ availableCount }} z {{ DAYS_AHEAD }} dni
+          {{ rangeLabel }} · dostępny {{ availableCount }} z {{ availabilityDays }} dni
         </p>
 
         <div class="mt-3 grid grid-cols-7 gap-1 text-center text-xs">

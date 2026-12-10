@@ -1,4 +1,4 @@
-import { weekdayOf, type DateHours, type TimeRange, type WeekdayHours } from './schedule-rules.ts'
+import { salonToday, weekdayOf, type DateHours, type TimeRange, type WeekdayHours } from './schedule-rules.ts'
 
 export interface Schedule {
   work_hours: WeekdayHours[]
@@ -31,11 +31,17 @@ export function availableHours(date: string, schedule: Schedule, openingHours: W
 /** Visits start on this grid, counted from the start of the employee's hours. */
 const slotStepMinutes = 15
 
-/** How far ahead clients can look for a free time, matching the employee calendar on the salon page. */
+/** How far ahead clients can look for a free time; the employee calendar on the salon page shows the same days. */
 export const availabilityDays = 28
 
-/** A visit today starts at least this long from now, so the client has time to get to the salon. */
-export const bookingLeadMinutes = 30
+/** A visit starts at least this long from now, so the client has time to get to the salon. */
+const bookingLeadMinutes = 30
+
+/** The date `days` after `date`, both "YYYY-MM-DD". */
+export function addDays(date: string, days: number) {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
 
 const salonTimeFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
@@ -47,6 +53,26 @@ export function toMinutes(time: string) {
 /** Minutes since midnight in the salon at `now`. */
 export function salonMinutes(now = new Date()) {
   return toMinutes(salonTimeFormatter.format(now))
+}
+
+/** The salon date and minute from which visits may start. */
+export interface BookingCutoff {
+  date: string
+  minutes: number
+}
+
+/**
+ * `bookingLeadMinutes` from `now`, rounded up to a whole minute and read on the salon clock.
+ * Adding real time before converting keeps it right across midnight and DST changes.
+ */
+export function bookingCutoff(now = new Date()): BookingCutoff {
+  const cutoff = new Date(Math.ceil((now.getTime() + bookingLeadMinutes * 60_000) / 60_000) * 60_000)
+  return { date: salonToday(cutoff), minutes: salonMinutes(cutoff) }
+}
+
+/** The first minute of `date` a visit may start at; past the end of the day when the whole date is too soon. */
+export function earliestStart(date: string, cutoff: BookingCutoff) {
+  return date < cutoff.date ? 24 * 60 : date === cutoff.date ? cutoff.minutes : 0
 }
 
 function toTime(minutes: number) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availableHours, freeSlots, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
+import { addDays, availableHours, bookingCutoff, earliestStart, freeSlots, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
 
 // Monday to Friday 10–20, Saturday 9–16, Sunday closed.
 const openingHours = [
@@ -97,5 +97,42 @@ describe('salonMinutes', () => {
   it('counts the minutes since midnight in the salon, whatever the time zone of the machine', () => {
     expect(salonMinutes(new Date('2030-01-07T09:05:00Z'))).toBe(toMinutes('10:05'))
     expect(salonMinutes(new Date('2030-07-07T22:30:00Z'))).toBe(toMinutes('00:30'))
+  })
+})
+
+describe('bookingCutoff', () => {
+  // Starts a visit may take on `date`, from a grid that covers the whole day.
+  function startsOn(date: string, now: string) {
+    return freeSlots({ start_time: '00:00', end_time: '23:59' }, 15, [], earliestStart(date, bookingCutoff(new Date(now))))
+  }
+
+  it('keeps a start exactly 30 minutes away, but not one 29 minutes and some seconds away', () => {
+    // 10:00 in the salon.
+    expect(startsOn('2030-01-07', '2030-01-07T09:00:00Z')[0]).toBe('10:30')
+    expect(startsOn('2030-01-07', '2030-01-07T09:00:59Z')[0]).toBe('10:45')
+  })
+
+  it('carries the lead time past midnight', () => {
+    // 23:45 in the salon: nothing is left today, and tomorrow starts at 00:15.
+    expect(startsOn('2030-01-07', '2030-01-07T22:45:00Z')).toEqual([])
+    expect(startsOn('2030-01-08', '2030-01-07T22:45:00Z')[0]).toBe('00:15')
+    expect(startsOn('2030-01-09', '2030-01-07T22:45:00Z')[0]).toBe('00:00')
+  })
+
+  it('counts real minutes when the clocks go forward', () => {
+    // 01:45 CET on 31 March 2030; at 02:00 the clocks jump to 03:00, so 30 minutes later it is 03:15.
+    expect(bookingCutoff(new Date('2030-03-31T00:45:00Z'))).toEqual({ date: '2030-03-31', minutes: toMinutes('03:15') })
+  })
+
+  it('leaves past dates no starts', () => {
+    expect(startsOn('2030-01-06', '2030-01-07T09:00:00Z')).toEqual([])
+  })
+})
+
+describe('addDays', () => {
+  it('moves across months, years and the DST change', () => {
+    expect(addDays('2030-01-30', 3)).toBe('2030-02-02')
+    expect(addDays('2030-12-31', 1)).toBe('2031-01-01')
+    expect(addDays('2030-03-30', 1)).toBe('2030-03-31')
   })
 })

@@ -94,12 +94,15 @@ describe('ServiceAvailability', () => {
     expect(text()).toContain('Wybrany termin: śr., 9 stycznia, 12:00 u Ola Nowak.')
   })
 
-  it('keeps the day selected when it is clicked again', async () => {
+  it('keeps the day and the chosen time when the day is clicked again', async () => {
     await mountDialog({ employees: [ola] })
+    slotButtons()[0]!.click()
+    await settle()
     document.body.querySelector<HTMLElement>('[data-value="2030-01-08"]')!.click()
     await settle()
     expect(text()).toContain('Wolne godziny: wt., 8 stycznia')
     expect(slotButtons()).toHaveLength(2)
+    expect(text()).toContain('Wybrany termin: wt., 8 stycznia, 10:00 u Ola Nowak.')
   })
 
   it('stops offering times that become too close or pass while the dialog stays open', async () => {
@@ -128,6 +131,63 @@ describe('ServiceAvailability', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('says there are no free times once the last ones pass while the dialog stays open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      // 9:20 in the salon on Tuesday 8 January 2030.
+      vi.setSystemTime(new Date('2030-01-08T08:20:00Z'))
+      api.availability.mockImplementation(() => availability('ola', [['2030-01-08', ['10:00', '10:15']], ['2030-01-09', []]]))
+      await mountDialog({ employees: [ola] })
+      expect(slotButtons()).toHaveLength(2)
+
+      vi.advanceTimersByTime(30 * 60_000)
+      await settle()
+      expect(text()).toContain('Brak wolnych terminów')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stops the clock while the dialog is closed and reads it again when it opens', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      vi.setSystemTime(new Date('2030-01-08T08:20:00Z'))
+      api.availability.mockImplementation(() => availability('ola', [['2030-01-08', ['10:00', '10:15']], ['2030-01-09', ['12:00']]]))
+      const wrapper = await mountDialog({ employees: [ola] })
+      await wrapper.setProps({ open: false })
+      await settle()
+      expect(vi.getTimerCount()).toBe(0)
+
+      // Reopened at 9:35, 10:00 is too close even though no tick has run since 9:20.
+      vi.setSystemTime(new Date('2030-01-08T08:35:00Z'))
+      await wrapper.setProps({ open: true })
+      await settle()
+      expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['10:15'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the previous calendar on screen while another employee loads', async () => {
+    let answerEwa!: (value: unknown) => void
+    api.availability.mockImplementation(({ employee_id }: { employee_id: string }) => employee_id === 'ola'
+      ? olaWeek
+      : new Promise((resolve) => {
+          answerEwa = resolve
+        }))
+    await mountDialog({ employees: [ola, ewa] })
+    await chooseEmployee('Ola Nowak')
+    await chooseEmployee('Ewa Nowak')
+    expect(document.body.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(slotButtons()).toHaveLength(2)
+    expect(text()).not.toContain('Sprawdzamy wolne terminy')
+
+    answerEwa(availability('ewa', [['2030-01-07', ['15:00']]]))
+    await settle()
+    expect(document.body.querySelector('[aria-busy="true"]')).toBeNull()
+    expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['15:00'])
   })
 
   it('asks for an employee when several perform the service, offering only them', async () => {
