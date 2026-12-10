@@ -59,6 +59,13 @@ describe('panel same-origin check', () => {
       await expect((async () => proxied('http://other.tailnet.example:3000'))()).rejects.toMatchObject({ statusCode: 403 })
     })
 
+    it('ignores trusted entries that are not http or https, whose origin is "null"', async () => {
+      vi.stubEnv('BETTER_AUTH_URL', 'http://salon.example')
+      vi.stubEnv('BETTER_AUTH_TRUSTED_ORIGINS', 'salon.example:3000, file:///srv/app')
+      await expect((async () => proxied('file:///tmp/page.html'))()).rejects.toMatchObject({ statusCode: 403 })
+      await expect((async () => proxied('salon.example:3000'))()).rejects.toMatchObject({ statusCode: 403 })
+    })
+
     it.each(['https://salon.example', 'http://salon.example:8080', 'http://127.0.0.1:3000'])('refuses %s, which is not the configured origin', async (origin) => {
       vi.stubEnv('BETTER_AUTH_URL', 'http://salon.example')
       await expect((async () => proxied(origin))()).rejects.toMatchObject({ statusCode: 403 })
