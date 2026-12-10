@@ -335,6 +335,20 @@ describe('schedules page', () => {
     await useRouter().replace({ query: {} })
   })
 
+  it('closes an open dialog when another employee is picked, so it cannot act on them', async () => {
+    await mount(SchedulesPage)
+    await settle()
+    button('Usuń wyjątek: wt., 8 stycznia').click()
+    await settle()
+    expect(document.body.textContent).toContain('Usunąć wyjątek: wt., 8 stycznia?')
+
+    await useRouter().replace({ query: { employee: 'e2' } })
+    await settle()
+    expect(document.body.textContent).not.toContain('Usunąć wyjątek')
+    expect(api.deleteOverride).not.toHaveBeenCalled()
+    await useRouter().replace({ query: {} })
+  })
+
   it('hides the forms until the picked employee is loaded, so they cannot save the previous schedule', async () => {
     let finish: (value: EmployeeSchedule) => void = () => {}
     const wrapper = await mount(SchedulesPage)
@@ -346,6 +360,7 @@ describe('schedules page', () => {
     await settle()
     expect(wrapper.findComponent(WeekHoursEditor).exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Dodaj wyjątek')
+    expect(wrapper.get('[role="status"]').text()).toBe('Wczytywanie grafiku...')
 
     finish(schedule('e2'))
     await settle()
