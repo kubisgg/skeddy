@@ -83,7 +83,7 @@ test.describe('panel', () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Mój grafik' }).click()
     await expect(page.getByRole('heading', { name: 'Mój grafik' })).toBeVisible()
     // The seed gives Leo hours on Sunday, when the salon is closed.
-    await expect(page.getByRole('listitem').filter({ hasText: 'Niedziela' })).toContainText('Salon jest wtedy zamknięty')
+    await expect(page.getByRole('listitem').filter({ hasText: 'Niedziela' })).toContainText('Salon zamknięty')
     await expect(page.getByRole('button', { name: 'Zapisz' })).toHaveCount(0)
 
     await page.goto('/panel/employees')

@@ -42,12 +42,15 @@ function validate(): FormError[] {
   }))
 }
 
-const warning = computed(() => {
+// Errors show only after a save attempt, so a half-typed date does not flash an error and shift the form.
+const attempted = ref(false)
+
+const warningHours = computed(() => {
   const { date, start_time, end_time } = body.value
   if (!isDate(date) || !start_time || !end_time || timeRangeProblem(start_time, end_time)) {
     return undefined
   }
-  return openingHoursWarning({ start_time, end_time }, weekdayOf(date), props.openingHours)
+  return { hours: { start_time, end_time }, weekday: weekdayOf(date) }
 })
 
 async function submit() {
@@ -71,7 +74,15 @@ async function submit() {
 </script>
 
 <template>
-  <UForm ref="form" :state="state" :validate="validate" class="flex flex-col gap-4" @submit="submit">
+  <UForm
+    ref="form"
+    :state="state"
+    :validate="validate"
+    :validate-on="attempted ? ['input', 'change', 'blur'] : []"
+    class="flex flex-col gap-4"
+    @submit="submit"
+    @error="attempted = true"
+  >
     <UFormField label="Data" name="date" required>
       <DateField v-model="state.date" :min="today" aria-label="Data" class="w-full" />
     </UFormField>
@@ -79,17 +90,15 @@ async function submit() {
     <URadioGroup v-model="state.kind" :items="kindItems" orientation="horizontal" legend="Rodzaj wyjątku" />
 
     <UFormField v-if="state.kind === 'hours'" label="Godziny" name="hours">
-      <div class="flex items-center gap-2">
-        <TimeField v-model="state.start_time" aria-label="Od" />
-        <span class="text-muted" aria-hidden="true">–</span>
-        <TimeField v-model="state.end_time" aria-label="Do" />
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div class="flex items-center gap-2">
+          <TimeField v-model="state.start_time" aria-label="Od" />
+          <span class="text-muted" aria-hidden="true">–</span>
+          <TimeField v-model="state.end_time" aria-label="Do" />
+        </div>
+        <OpeningHoursWarning v-if="warningHours" v-bind="warningHours" :opening-hours="openingHours" />
       </div>
     </UFormField>
-
-    <p v-if="warning" class="flex items-start gap-1.5 text-sm text-warning">
-      <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0" />
-      {{ warning }}
-    </p>
 
     <div class="flex justify-end gap-2 border-t border-default pt-4">
       <UButton label="Anuluj" color="neutral" variant="outline" :disabled="saving" @click="emit('cancel')" />

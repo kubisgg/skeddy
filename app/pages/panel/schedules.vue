@@ -98,7 +98,7 @@ async function remove() {
 </script>
 
 <template>
-  <div class="max-w-3xl space-y-6">
+  <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <h1 class="text-2xl font-semibold">
         Grafiki
@@ -133,21 +133,29 @@ async function remove() {
         description="Grafik nie pojawi się na stronie salonu, dopóki pracownik nie zostanie aktywowany."
       />
 
-      <UPageCard title="Godziny tygodniowe" description="Powtarzają się co tydzień. Klienci umówią się tylko wtedy, gdy salon jest otwarty." variant="subtle">
-        <WeekHoursEditor :key="weekKey" :hours="schedule.work_hours" :opening-hours="openingHours" open-label="Pracuje" closed-label="Wolne" :saving="weekSaving" @save="saveWeek" />
-      </UPageCard>
+      <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <UPageCard title="Godziny tygodniowe" variant="subtle">
+          <WeekHoursEditor :key="weekKey" :hours="schedule.work_hours" :opening-hours="openingHours" open-label="Pracuje" closed-label="Wolne" :saving="weekSaving" @save="saveWeek" />
+        </UPageCard>
 
-      <UPageCard title="Wyjątki" description="Zastępują godziny tygodniowe w wybranym dniu: dzień wolny albo inne godziny." variant="subtle">
-        <OverrideList :overrides="schedule.schedule_overrides">
-          <template #actions="{ override }">
-            <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" :aria-label="`Edytuj wyjątek: ${formatDate(override.date)}`" @click="openForm(override)" />
-            <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="`Usuń wyjątek: ${formatDate(override.date)}`" @click="askToRemove(override)" />
+        <!-- UPageCard has no slot for header actions, so the title row is built in the body. -->
+        <UPageCard variant="subtle" :ui="{ body: 'w-full' }">
+          <template #body>
+            <div class="flex w-full items-center justify-between gap-4">
+              <h2 class="text-base font-semibold text-highlighted">
+                Wyjątki
+              </h2>
+              <UButton label="Dodaj wyjątek" icon="i-lucide-plus" variant="outline" class="shrink-0" @click="openForm()" />
+            </div>
           </template>
-        </OverrideList>
-        <template #footer>
-          <UButton label="Dodaj wyjątek" icon="i-lucide-plus" variant="outline" @click="openForm()" />
-        </template>
-      </UPageCard>
+          <OverrideList :overrides="schedule.schedule_overrides">
+            <template #actions="{ override }">
+              <UButton icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" :aria-label="`Edytuj wyjątek: ${formatDate(override.date)}`" @click="openForm(override)" />
+              <UButton icon="i-lucide-trash-2" color="neutral" variant="ghost" size="sm" :aria-label="`Usuń wyjątek: ${formatDate(override.date)}`" @click="askToRemove(override)" />
+            </template>
+          </OverrideList>
+        </UPageCard>
+      </div>
     </template>
 
     <UModal v-model:open="formModalOpen" :close="{ disabled: formSaving }" :title="editing ? `Edycja wyjątku: ${formatDate(editing.date)}` : `Nowy wyjątek: ${fullName}`">

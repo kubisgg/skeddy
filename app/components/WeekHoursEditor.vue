@@ -4,7 +4,7 @@ import type { TimeRange, WeekdayHours } from '~~/shared/utils/schedule-rules'
 
 const props = defineProps<{
   hours: WeekdayHours[]
-  /** Switch label for a day with hours, e.g. "Pracuje" or "Otwarte". */
+  /** Names the day switch for screen readers, e.g. "Pracuje" or "Otwarte". */
   openLabel: string
   /** Shown instead of the times on a day without hours, e.g. "Wolne" or "Zamknięte". */
   closedLabel: string
@@ -16,6 +16,8 @@ const props = defineProps<{
 const emit = defineEmits<{ save: [week: (TimeRange | null)[]] }>()
 
 const state = reactive({ days: toDrafts(props.hours, props.openingHours) })
+// Errors show only after a save attempt, so half-typed times do not flash errors and shift the rows.
+const attempted = ref(false)
 
 function validate(): FormError[] {
   return (parseWeekInput(fromDrafts(state.days)).issues ?? []).map(({ weekday, code }) => ({
@@ -24,34 +26,32 @@ function validate(): FormError[] {
   }))
 }
 
-function warning(day: DayDraft, weekday: number) {
-  if (!props.openingHours || !day.open || timeRangeProblem(day.start_time, day.end_time)) {
-    return undefined
-  }
-  return openingHoursWarning(day, weekday, props.openingHours)
+function showWarning(day: DayDraft) {
+  return props.openingHours && day.open && !timeRangeProblem(day.start_time, day.end_time)
 }
 </script>
 
 <template>
-  <UForm :state="state" :validate="validate" @submit="emit('save', fromDrafts(state.days))">
+  <UForm
+    :state="state"
+    :validate="validate"
+    :validate-on="attempted ? ['input', 'change', 'blur'] : []"
+    @submit="emit('save', fromDrafts(state.days))"
+    @error="attempted = true"
+  >
     <ul class="divide-y divide-default">
-      <li v-for="(day, weekday) in state.days" :key="weekday" class="grid items-start gap-x-4 gap-y-2 py-3 first:pt-0 sm:grid-cols-[8rem_8rem_1fr]">
-        <span class="font-medium text-highlighted sm:pt-1.5">{{ weekdayNames[weekday] }}</span>
-        <USwitch v-model="day.open" :label="openLabel" :aria-label="`${weekdayNames[weekday]}: ${openLabel.toLowerCase()}`" class="sm:pt-1.5" />
-        <div v-if="day.open" class="min-w-0">
-          <UFormField :name="`days.${weekday}`">
-            <div class="flex items-center gap-2">
-              <TimeField v-model="day.start_time" :aria-label="`${weekdayNames[weekday]}, od`" />
-              <span class="text-muted" aria-hidden="true">–</span>
-              <TimeField v-model="day.end_time" :aria-label="`${weekdayNames[weekday]}, do`" />
-            </div>
-          </UFormField>
-          <p v-if="warning(day, weekday)" class="mt-1.5 flex items-start gap-1.5 text-sm text-warning">
-            <UIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0" />
-            {{ warning(day, weekday) }}
-          </p>
-        </div>
-        <span v-else class="text-muted sm:pt-1.5">{{ closedLabel }}</span>
+      <li v-for="(day, weekday) in state.days" :key="weekday" class="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0">
+        <span class="w-28 font-medium text-highlighted">{{ weekdayNames[weekday] }}</span>
+        <USwitch v-model="day.open" :aria-label="`${weekdayNames[weekday]}: ${openLabel.toLowerCase()}`" />
+        <UFormField v-if="day.open" :name="`days.${weekday}`">
+          <div class="flex items-center gap-2">
+            <TimeField v-model="day.start_time" :aria-label="`${weekdayNames[weekday]}, od`" />
+            <span class="text-muted" aria-hidden="true">–</span>
+            <TimeField v-model="day.end_time" :aria-label="`${weekdayNames[weekday]}, do`" />
+          </div>
+        </UFormField>
+        <span v-else class="text-muted">{{ closedLabel }}</span>
+        <OpeningHoursWarning v-if="showWarning(day)" :hours="day" :weekday="weekday" :opening-hours="openingHours!" />
       </li>
     </ul>
 

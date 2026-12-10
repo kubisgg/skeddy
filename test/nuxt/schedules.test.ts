@@ -104,10 +104,10 @@ describe('WeekHoursEditor', () => {
   it('warns about hours outside the opening hours and on closed days, but still saves them', async () => {
     const wrapper = await mount(WeekHoursEditor, { hours: schedule().work_hours, openingHours, openLabel: 'Pracuje', closedLabel: 'Wolne' })
     const [monday, tuesday, , , , saturday, sunday] = rows(wrapper)
-    expect(monday).not.toContain('godziny otwarcia')
+    expect(monday).not.toContain('Salon')
     expect(tuesday).toContain('Wolne')
-    expect(saturday).toContain('Wykracza poza godziny otwarcia (09:00–16:00). Klienci umówią się tylko w części wspólnej.')
-    expect(sunday).toContain('Salon jest wtedy zamknięty, więc klienci nie umówią się w tym dniu.')
+    expect(saturday).toContain('Salon otwarty 09:00–16:00')
+    expect(sunday).toContain('Salon zamknięty')
 
     await wrapper.get('form').trigger('submit')
     await settle()
@@ -136,7 +136,7 @@ describe('WeekHoursEditor', () => {
 
   it('shows no warnings without opening hours, as in the salon settings', async () => {
     const wrapper = await mount(WeekHoursEditor, { hours: schedule().work_hours, openLabel: 'Otwarte', closedLabel: 'Zamknięte' })
-    expect(wrapper.text()).not.toContain('Salon jest wtedy zamknięty')
+    expect(wrapper.text()).not.toContain('Salon zamknięty')
     expect(rows(wrapper)[1]).toContain('Zamknięte')
   })
 })
@@ -152,7 +152,7 @@ describe('OverrideForm', () => {
     const wrapper = await mount(OverrideForm, { employeeId: 'e1', openingHours })
     wrapper.findComponent(DateField).vm.$emit('update:modelValue', '2030-01-13')
     await flushPromises()
-    expect(wrapper.text()).toContain('Salon jest wtedy zamknięty')
+    expect(wrapper.text()).toContain('Salon zamknięty')
 
     await wrapper.get('form').trigger('submit')
     await settle()
@@ -225,6 +225,18 @@ describe('date and time fields', () => {
     dateInput.vm.$emit('update:modelValue', { toString: () => '2030-02-03' })
     dateInput.vm.$emit('update:modelValue', undefined)
     expect(date.emitted('update:modelValue')).toEqual([['2030-02-03'], ['']])
+  })
+
+  it('opens a calendar from the date field and closes it after a pick', async () => {
+    const date = await mount(DateField, { modelValue: '', min: '2030-01-01' })
+    await date.find('[role="spinbutton"]').trigger('click')
+    await settle()
+    const calendar = date.findComponent({ name: 'UCalendar' })
+    expect(calendar.props('minValue')).toMatchObject({ year: 2030, month: 1, day: 1 })
+    calendar.vm.$emit('update:modelValue', { toString: () => '2030-01-15' })
+    await flushPromises()
+    expect(date.emitted('update:modelValue')).toEqual([['2030-01-15']])
+    expect(date.findComponent({ name: 'UCalendar' }).exists()).toBe(false)
   })
 })
 
@@ -338,7 +350,7 @@ describe('my schedule page', () => {
     const week = rows(wrapper)
     expect(week[0]).toContain('12:00–18:00')
     expect(week[1]).toContain('Wolne')
-    expect(week[6]).toContain('Salon jest wtedy zamknięty')
+    expect(week[6]).toContain('Salon zamknięty')
     expect(wrapper.text()).toContain('śr., 9 stycznia')
     expect(wrapper.findAll('button')).toHaveLength(0)
   })

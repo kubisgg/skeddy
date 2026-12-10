@@ -58,7 +58,7 @@ test('staff with the schedules permission change a schedule, and the public cale
   await page.getByRole('switch', { name: 'Poniedziałek: pracuje' }).click()
   await typeTime(page.getByRole('group', { name: 'Poniedziałek, do' }), '18:00')
   await page.getByRole('switch', { name: 'Niedziela: pracuje' }).click()
-  await expect(page.getByRole('listitem').filter({ hasText: 'Niedziela' })).toContainText('Salon jest wtedy zamknięty')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Niedziela' })).toContainText('Salon zamknięty')
   await page.getByRole('button', { name: 'Zapisz' }).click()
   await expect(page.getByRole('region', { name: /Notifications/ }).getByText(`Zapisano godziny: ${name}`)).toBeVisible()
 

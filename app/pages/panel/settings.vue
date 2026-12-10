@@ -30,7 +30,7 @@ async function save(week: (TimeRange | null)[]) {
       Ustawienia salonu
     </h1>
 
-    <UPageCard title="Godziny otwarcia" description="Klienci widzą je na stronie salonu i mogą się umówić tylko w tych godzinach." variant="subtle">
+    <UPageCard title="Godziny otwarcia" variant="subtle">
       <UAlert v-if="error || !openingHours" color="error" variant="soft" icon="i-lucide-circle-alert" title="Nie udało się wczytać godzin otwarcia. Odśwież stronę." />
       <WeekHoursEditor v-else :key="formKey" :hours="openingHours" open-label="Otwarte" closed-label="Zamknięte" :saving="saving" @save="save" />
     </UPageCard>
