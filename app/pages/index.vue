@@ -1,6 +1,13 @@
 <script setup lang="ts">
-const { salon, services } = useSalonOffer()
-const { data: employees, error: employeesError } = await useFetch('/api/employees', { default: () => [] })
+const { salon } = useSalonOffer()
+// Independent requests, so the page waits for the slower one rather than for both in turn.
+const [
+  { data: services, error: servicesError },
+  { data: employees, error: employeesError }
+] = await Promise.all([
+  useFetch('/api/services', { default: () => [] }),
+  useFetch('/api/employees', { default: () => [] })
+])
 
 useHead({ title: `${salon.name} | Skeddy` })
 useSeoMeta({ description: salon.description })
@@ -20,7 +27,7 @@ useSeoMeta({ description: salon.description })
         </p>
       </div>
 
-      <ServiceList :services="services" />
+      <ServiceList :services="services" :error="!!servicesError" />
     </div>
 
     <div class="grid gap-6">

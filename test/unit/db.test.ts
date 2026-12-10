@@ -43,7 +43,7 @@ describe('useDb', () => {
     const tables = sqlite.prepare(`select name from sqlite_master where type = 'table' and name not like '\\_%' escape '\\' and name != 'sqlite_sequence' order by name`).pluck().all()
     const journalMode = sqlite.pragma('journal_mode', { simple: true })
     sqlite.close()
-    expect(tables).toEqual(['account', 'category', 'employee', 'employee_category', 'schedule_override', 'session', 'user', 'user_permission', 'verification', 'work_hours'])
+    expect(tables).toEqual(['account', 'category', 'employee', 'employee_category', 'schedule_override', 'service', 'session', 'user', 'user_permission', 'verification', 'work_hours'])
     expect(journalMode).toBe('wal')
   })
 

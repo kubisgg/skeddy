@@ -1,13 +1,5 @@
 import salonData from '~/data/salon.json'
 
-export interface Service {
-  id: string
-  name: string
-  price: number
-  durationMinutes: number
-  active: boolean
-}
-
 interface OpeningHours {
   day: string
   hours: string | null
@@ -20,15 +12,9 @@ export interface Salon {
   address: { street: string, postalCode: string, city: string }
   openingHours: OpeningHours[]
   photos: { src: string, alt: string }[]
-  services: Service[]
 }
 
+/** The salon's details; services and employees come from the database through the API. */
 export function useSalonOffer() {
-  const salon = salonData as Salon
-  const { services, ...details } = salon
-
-  return {
-    salon: details,
-    services: services.filter(service => service.active)
-  }
+  return { salon: salonData as Salon }
 }

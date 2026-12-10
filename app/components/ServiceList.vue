@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Service } from '~/composables/useSalonOffer'
+import type { PublicService } from '~~/server/utils/services'
 
-const props = defineProps<{ services: Service[] }>()
+const props = defineProps<{ services: PublicService[], error?: boolean }>()
 
 const query = ref('')
 
@@ -32,6 +32,7 @@ const resultLabel = computed(() => {
         Usługi
       </h2>
       <UInput
+        v-if="services.length && !error"
         v-model="query"
         type="search"
         icon="i-lucide-search"
@@ -43,36 +44,46 @@ const resultLabel = computed(() => {
       />
     </div>
 
-    <p class="mt-2 mb-3 text-sm text-muted" aria-live="polite">
-      {{ resultLabel }}
+    <p v-if="error" class="mt-4 text-muted" role="alert">
+      Nie udało się wczytać usług. Odśwież stronę.
     </p>
 
-    <ul v-if="visibleServices.length" class="divide-y divide-default border-y border-default">
-      <li v-for="service in visibleServices" :key="service.id" class="flex items-center justify-between gap-3 py-4 sm:gap-6">
-        <div>
-          <h3 class="text-[1.0625rem] font-medium leading-snug text-highlighted">
-            {{ service.name }}
-          </h3>
-          <p class="mt-1 text-sm text-muted">
-            {{ formatDuration(service.durationMinutes) }}
-          </p>
-        </div>
-        <div class="flex items-center gap-2.5 sm:gap-4">
-          <p class="text-[1.0625rem] font-bold whitespace-nowrap text-highlighted">
-            {{ formatPrice(service.price) }}
-          </p>
-          <UButton label="Umów" />
-        </div>
-      </li>
-    </ul>
+    <p v-else-if="!services.length" class="mt-4 text-muted">
+      Ten salon nie ma jeszcze dodanych usług.
+    </p>
 
-    <UEmpty
-      v-else
-      icon="i-lucide-search-x"
-      title="Brak pasujących usług"
-      :description="`Żadna usługa nie pasuje do „${query.trim()}”. Sprawdź pisownię albo wpisz krótszą frazę.`"
-      :actions="[{ label: 'Wyczyść wyszukiwanie', color: 'neutral', variant: 'outline', onClick: () => { query = '' } }]"
-      variant="soft"
-    />
+    <template v-else>
+      <p class="mt-2 mb-3 text-sm text-muted" aria-live="polite">
+        {{ resultLabel }}
+      </p>
+
+      <ul v-if="visibleServices.length" class="divide-y divide-default border-y border-default">
+        <li v-for="service in visibleServices" :key="service.id" class="flex items-center justify-between gap-3 py-4 sm:gap-6">
+          <div>
+            <h3 class="text-[1.0625rem] font-medium leading-snug text-highlighted">
+              {{ service.name }}
+            </h3>
+            <p class="mt-1 text-sm text-muted">
+              {{ formatDuration(service.duration_minutes) }}
+            </p>
+          </div>
+          <div class="flex items-center gap-2.5 sm:gap-4">
+            <p class="text-[1.0625rem] font-bold whitespace-nowrap text-highlighted">
+              {{ formatPrice(service.price) }}
+            </p>
+            <UButton label="Umów" />
+          </div>
+        </li>
+      </ul>
+
+      <UEmpty
+        v-else
+        icon="i-lucide-search-x"
+        title="Brak pasujących usług"
+        :description="`Żadna usługa nie pasuje do „${query.trim()}”. Sprawdź pisownię albo wpisz krótszą frazę.`"
+        :actions="[{ label: 'Wyczyść wyszukiwanie', color: 'neutral', variant: 'outline', onClick: () => { query = '' } }]"
+        variant="soft"
+      />
+    </template>
   </section>
 </template>

@@ -5,6 +5,7 @@ import adminMiddleware from '~/middleware/admin'
 import employeeMiddleware from '~/middleware/employee'
 import guestMiddleware from '~/middleware/guest'
 import panelMiddleware from '~/middleware/panel.global'
+import servicesMiddleware from '~/middleware/services'
 
 const { getSession, navigateTo, fetchMe } = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -24,7 +25,7 @@ function session(user: { must_change_password?: boolean } = {}) {
   return { data: { user: { role: 'user', must_change_password: false, ...user } }, error: null }
 }
 
-const access = { isAdmin: false, isEmployee: true, permissions: [] }
+const access = { isAdmin: false, isEmployee: true, permissions: [] as Permission[] }
 
 beforeEach(() => {
   getSession.mockReset()
@@ -84,7 +85,8 @@ describe('panel middleware', () => {
 
 describe.each([
   ['admin', adminMiddleware, { ...access, isAdmin: true }, { ...access, isAdmin: false }],
-  ['employee', employeeMiddleware, { ...access, isEmployee: true }, { ...access, isAdmin: true, isEmployee: false }]
+  ['employee', employeeMiddleware, { ...access, isEmployee: true }, { ...access, isAdmin: true, isEmployee: false }],
+  ['services', servicesMiddleware, { ...access, permissions: ['services'] as Permission[] }, { ...access, permissions: ['bookings', 'schedules'] as Permission[] }]
 ])('%s middleware', (_, middleware, allowed, denied) => {
   it('lets matching staff through', () => {
     usePanelAccess().value = allowed

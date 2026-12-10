@@ -104,6 +104,24 @@ export const schedule_override = sqliteTable('schedule_override', {
   check('schedule_override_time_check', sql`(${table.start_time} is null and ${table.end_time} is null) or coalesce(${table.start_time} < ${table.end_time}, false)`)
 ])
 
+// Services are never deleted, so future bookings keep pointing at them. Ones the salon no longer offers are
+// deactivated, or archived to take them off the panel list too; an archived service is always inactive.
+// The category matches a service with the employees who can perform it. Prices are whole złoty.
+export const service = sqliteTable('service', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  category_id: integer('category_id').notNull().references(() => category.id),
+  price: integer('price').notNull(),
+  duration_minutes: integer('duration_minutes').notNull(),
+  active: integer('active', { mode: 'boolean' }).default(true).notNull(),
+  archived_at: integer('archived_at', { mode: 'timestamp_ms' })
+}, table => [
+  index('service_category_id_idx').on(table.category_id),
+  check('service_price_check', sql`${table.price} >= 0`),
+  check('service_duration_check', sql`${table.duration_minutes} > 0`),
+  check('service_archived_check', sql`${table.archived_at} is null or ${table.active} = 0`)
+])
+
 export const user_permission = sqliteTable('user_permission', {
   user_id: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   permission: text('permission').notNull()

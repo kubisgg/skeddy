@@ -5,9 +5,14 @@ useHead({ title: 'Panel · Skeddy' })
 const session = authClient.useSession()
 const access = usePanelAccess()
 
-const sections = computed(() => access.value?.isAdmin
-  ? [{ title: 'Pracownicy', description: 'Dodawaj pracowników, zmieniaj ich dane i uprawnienia.', icon: 'i-lucide-users', to: '/panel/employees' }]
-  : [])
+const sections = computed(() => [
+  ...access.value?.isAdmin
+    ? [{ title: 'Pracownicy', description: 'Dodawaj pracowników, zmieniaj ich dane i uprawnienia.', icon: 'i-lucide-users', to: '/panel/employees' }]
+    : [],
+  ...access.value?.permissions.includes('services')
+    ? [{ title: 'Usługi', description: 'Dodawaj usługi, zmieniaj ceny i wycofuj je z oferty.', icon: 'i-lucide-scissors', to: '/panel/services' }]
+    : []
+])
 </script>
 
 <template>

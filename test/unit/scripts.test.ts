@@ -77,6 +77,22 @@ describe('reset-db', () => {
     ])
   })
 
+  it('seeds the salon offer with one inactive service', () => {
+    const path = useTempDatabase()
+    const { code, stdout } = run('reset-db.ts')
+    expect(code).toBe(0)
+    expect(stdout).toContain('Created 10 services')
+    const sqlite = new Database(path, { readonly: true })
+    const services = sqlite.prepare('select s.name, c.name as category, s.price, s.duration_minutes, s.active from service s join category c on c.id = s.category_id order by s.id').all()
+    sqlite.close()
+
+    expect(services).toHaveLength(10)
+    expect(services[0]).toEqual({ name: "Men's haircut", category: 'Hair', price: 80, duration_minutes: 45, active: 1 })
+    expect(services.filter(service => !(service as { active: number }).active)).toEqual([
+      { name: 'Beard coloring', category: 'Coloring', price: 70, duration_minutes: 30, active: 0 }
+    ])
+  })
+
   it('refuses to run with NODE_ENV=production and keeps the database', () => {
     const path = useTempDatabase()
     expect(run('reset-db.ts').code).toBe(0)

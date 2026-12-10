@@ -28,14 +28,16 @@ process.env.BETTER_AUTH_URL ||= 'http://localhost:3000'
 const { eq } = await import('drizzle-orm')
 const { auth } = await import('../server/utils/auth.ts')
 const { useDb } = await import('../server/utils/db.ts')
-const { category, employee, employee_category, schedule_override, user: userTable, user_permission, work_hours } = await import('../server/database/schema.ts')
+const { category, employee, employee_category, schedule_override, service, user: userTable, user_permission, work_hours } = await import('../server/database/schema.ts')
 const { salonToday } = await import('../server/utils/employees.ts')
-const { seedCategories, seedStaff } = await import('./seed-data.ts')
+const { seedCategories, seedServices, seedStaff } = await import('./seed-data.ts')
 
 const db = useDb()
 const password = 'ZAQ!2wsx'
 
 const categoryIds = new Map(seedCategories.map(name => [name, db.insert(category).values({ name }).returning().get().id]))
+db.insert(service).values(seedServices.map(({ category: categoryName, ...details }) => ({ ...details, category_id: categoryIds.get(categoryName)! }))).run()
+console.log(`Created ${seedServices.length} services`)
 
 // Override dates are relative to today, so the public calendar always shows some of them.
 const [year, month, day] = salonToday().split('-').map(Number) as [number, number, number]
