@@ -6,7 +6,7 @@ const props = defineProps<{ salon: Omit<Salon, 'services'>, openingHours: Weekda
 
 const week = computed(() => weekdayNames.map((day, weekday) => {
   const open = props.openingHours.find(entry => entry.weekday === weekday)
-  return { day, hours: open ? `${open.start_time}–${open.end_time}` : 'Zamknięte' }
+  return { day, hours: open ? formatHours(open) : 'Zamknięte' }
 }))
 
 const SALON_TIME_ZONE = 'Europe/Warsaw'

@@ -54,7 +54,7 @@ test('staff with the schedules permission change a schedule, and the public cale
   await page.getByRole('option', { name }).click()
   await expect(page).toHaveURL(/employee=/)
 
-  // Monday 10:00–18:00, plus Sunday, when the salon is closed: saving works, with a warning.
+  // Monday 10:00 – 18:00, plus Sunday, when the salon is closed: saving works, with a warning.
   await page.getByRole('switch', { name: 'Poniedziałek: pracuje' }).click()
   await typeTime(page.getByRole('group', { name: 'Poniedziałek, do' }), '18:00')
   await page.getByRole('switch', { name: 'Niedziela: pracuje' }).click()
@@ -76,5 +76,5 @@ test('staff with the schedules permission change a schedule, and the public cale
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) })
   await card.getByRole('button', { name: 'Zobacz dostępność' }).click()
   const labels = await page.getByRole('img', { name: /: (dostępny|niedostępny)/ }).evaluateAll(cells => cells.map(cell => cell.getAttribute('aria-label')))
-  expect(labels).toEqual(days.map(({ date, iso, weekday }) => dayLabel(date, weekday === 0 && iso !== offDay.iso ? '10:00–18:00' : null)))
+  expect(labels).toEqual(days.map(({ date, iso, weekday }) => dayLabel(date, weekday === 0 && iso !== offDay.iso ? '10:00 – 18:00' : null)))
 })

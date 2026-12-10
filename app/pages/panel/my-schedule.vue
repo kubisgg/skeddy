@@ -40,7 +40,7 @@ const week = computed(() => {
         <ul class="divide-y divide-default">
           <li v-for="entry in week" :key="entry.day" class="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
             <span class="w-28 font-medium text-highlighted">{{ entry.day }}</span>
-            <span v-if="entry.hours" class="w-28">{{ entry.hours.start_time }}–{{ entry.hours.end_time }}</span>
+            <span v-if="entry.hours" class="w-28">{{ formatHours(entry.hours) }}</span>
             <span v-else class="w-28 text-muted">Wolne</span>
             <UBadge v-if="entry.overrideDate" :label="`Wyjątek: ${entry.overrideDate}`" color="info" variant="subtle" icon="i-lucide-calendar-clock" />
             <OpeningHoursWarning v-if="entry.hours" :hours="entry.hours" :weekday="entry.weekday" :opening-hours="openingHours" />

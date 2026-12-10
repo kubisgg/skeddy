@@ -10,13 +10,10 @@ const label = computed(() => {
     return 'Salon zamknięty'
   }
   const open = props.openingHours.find(entry => entry.weekday === props.weekday)
-  return conflict === 'outside' && open ? `Salon otwarty ${open.start_time}–${open.end_time}` : undefined
+  return conflict === 'outside' && open ? `Salon otwarty ${formatHours(open)}` : undefined
 })
 </script>
 
 <template>
-  <span v-if="label" class="flex items-center gap-1.5 whitespace-nowrap text-sm text-warning">
-    <UIcon name="i-lucide-triangle-alert" class="size-4 shrink-0" />
-    {{ label }}
-  </span>
+  <UBadge v-if="label" :label="label" color="warning" variant="subtle" icon="i-lucide-triangle-alert" class="whitespace-nowrap" />
 </template>

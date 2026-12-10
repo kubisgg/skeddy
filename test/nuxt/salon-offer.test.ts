@@ -144,7 +144,7 @@ describe('SalonDetails', () => {
     const today = () => wrapper.findAll('dl > div').findIndex(row => row.text().includes('dziś'))
     expect(today()).toBe(0)
     expect(wrapper.findAll('dd').map(hours => hours.text())).toEqual([
-      '10:00–20:00', '10:00–20:00', '10:00–20:00', '10:00–20:00', '10:00–20:00', '09:00–16:00', 'Zamknięte'
+      '10:00 – 20:00', '10:00 – 20:00', '10:00 – 20:00', '10:00 – 20:00', '10:00 – 20:00', '09:00 – 16:00', 'Zamknięte'
     ])
 
     vi.setSystemTime(new Date('2026-12-07T23:30:00Z'))
@@ -228,9 +228,9 @@ describe('EmployeeAvailability', () => {
     await openCalendar('2026-11-30T23:30:00Z')
     const labels = days()
     expect(labels).toHaveLength(28)
-    expect(labels[0]).toBe('wtorek, 1 grudnia: dostępny, 10:00–20:00')
+    expect(labels[0]).toBe('wtorek, 1 grudnia: dostępny, 10:00 – 20:00')
     expect(labels[1]).toBe('środa, 2 grudnia: niedostępny')
-    expect(labels[4]).toBe('sobota, 5 grudnia: dostępny, 09:00–16:00')
+    expect(labels[4]).toBe('sobota, 5 grudnia: dostępny, 09:00 – 16:00')
     expect(labels[27]).toBe('poniedziałek, 28 grudnia: niedostępny')
     expect(document.body.textContent).toContain('Marek Zieliński')
     expect(document.body.textContent).toContain('1 gru – 28 gru · dostępny 12 z 28 dni')
@@ -258,8 +258,8 @@ describe('EmployeeAvailability', () => {
     })
     expect(days().slice(0, 3)).toEqual([
       'wtorek, 1 grudnia: niedostępny',
-      'środa, 2 grudnia: dostępny, 12:00–16:00',
-      'czwartek, 3 grudnia: dostępny, 10:00–12:00'
+      'środa, 2 grudnia: dostępny, 12:00 – 16:00',
+      'czwartek, 3 grudnia: dostępny, 10:00 – 12:00'
     ])
   })
 

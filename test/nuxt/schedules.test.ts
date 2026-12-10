@@ -106,7 +106,7 @@ describe('WeekHoursEditor', () => {
     const [monday, tuesday, , , , saturday, sunday] = rows(wrapper)
     expect(monday).not.toContain('Salon')
     expect(tuesday).toContain('Wolne')
-    expect(saturday).toContain('Salon otwarty 09:00–16:00')
+    expect(saturday).toContain('Salon otwarty 09:00 – 16:00')
     expect(sunday).toContain('Salon zamknięty')
 
     await wrapper.get('form').trigger('submit')
@@ -348,7 +348,7 @@ describe('my schedule page', () => {
     const wrapper = await mount(MySchedulePage)
     await settle()
     const week = rows(wrapper)
-    expect(week[0]).toContain('12:00–18:00')
+    expect(week[0]).toContain('12:00 – 18:00')
     expect(week[1]).toContain('Wolne')
     expect(week[6]).toContain('Salon zamknięty')
     expect(wrapper.text()).toContain('śr., 9 stycznia')
@@ -369,7 +369,7 @@ describe('my schedule page', () => {
     expect(monday).not.toContain('Wyjątek')
     expect(tuesday).toContain('Wolne')
     expect(tuesday).toContain('Wyjątek: wt., 8 stycznia')
-    expect(wednesday).toContain('10:00–14:00')
+    expect(wednesday).toContain('10:00 – 14:00')
     expect(wednesday).toContain('Wyjątek: śr., 9 stycznia')
   })
 

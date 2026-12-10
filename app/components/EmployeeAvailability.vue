@@ -25,7 +25,7 @@ const days = computed<Day[]>(() => {
   return Array.from({ length: DAYS_AHEAD }, (_, offset) => {
     const date = new Date(Date.UTC(year, month - 1, day + offset))
     const times = availableHours(date.toISOString().slice(0, 10), props.employee, props.openingHours)
-    const hours = times ? `${times.start_time}–${times.end_time}` : null
+    const hours = times ? formatHours(times) : null
     return {
       date,
       dayOfMonth: date.getUTCDate(),

@@ -35,7 +35,7 @@ describe('salon page', () => {
     expect(wrapper.text()).toContain('2 usługi')
     expect(wrapper.text()).toContain('Trymowanie brody')
     expect(wrapper.text()).toContain('Marek Zieliński')
-    expect(wrapper.text()).toContain('Poniedziałek 10:00–20:00')
+    expect(wrapper.text()).toContain('Poniedziałek 10:00 – 20:00')
     await vi.waitFor(() => expect(document.title).toBe('Barber Odra | Skeddy'))
   })
 
