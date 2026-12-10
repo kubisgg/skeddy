@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import type { Salon } from '~/composables/useSalonOffer'
+import type { WeekdayHours } from '~~/shared/utils/schedule-rules'
 
-defineProps<{ salon: Omit<Salon, 'services'> }>()
+const props = defineProps<{ salon: Omit<Salon, 'services'>, openingHours: WeekdayHours[], openingHoursError?: boolean }>()
+
+const week = computed(() => weekdayNames.map((day, weekday) => {
+  const open = props.openingHours.find(entry => entry.weekday === weekday)
+  return { day, hours: open ? formatHours(open) : 'Zamknięte' }
+}))
 
 const SALON_TIME_ZONE = 'Europe/Warsaw'
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -49,9 +55,12 @@ onBeforeUnmount(() => clearInterval(refreshTimer))
       <h2 class="mb-2 font-bold text-highlighted">
         Godziny otwarcia
       </h2>
-      <dl>
+      <p v-if="openingHoursError" class="text-muted" role="alert">
+        Nie udało się wczytać godzin otwarcia. Odśwież stronę.
+      </p>
+      <dl v-else>
         <div
-          v-for="(entry, index) in salon.openingHours"
+          v-for="(entry, index) in week"
           :key="entry.day"
           class="flex justify-between gap-4 py-1.5"
           :class="{ 'font-bold text-primary': index === todayIndex }"
@@ -60,7 +69,7 @@ onBeforeUnmount(() => clearInterval(refreshTimer))
             {{ entry.day }}
             <UBadge v-if="index === todayIndex" label="dziś" size="sm" />
           </dt>
-          <dd>{{ entry.hours ?? 'Zamknięte' }}</dd>
+          <dd>{{ entry.hours }}</dd>
         </div>
       </dl>
     </section>

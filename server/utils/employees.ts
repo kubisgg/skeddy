@@ -2,14 +2,8 @@ import { and, asc, eq, gte, inArray } from 'drizzle-orm'
 import { category, employee, employee_category, schedule_override, user, user_permission, work_hours } from '../database/schema.ts'
 import { isAdmin } from '../../shared/utils/account-rules.ts'
 import { isPermission } from '../../shared/utils/permissions.ts'
+import { salonToday } from '../../shared/utils/schedule-rules.ts'
 import { useDb } from './db.ts'
-
-const salonDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' })
-
-/** Today's date in the salon as `YYYY-MM-DD`. */
-export function salonToday(now = new Date()) {
-  return salonDateFormatter.format(now)
-}
 
 function groupBy<T, K>(rows: T[], key: (row: T) => K) {
   const groups = new Map<K, T[]>()

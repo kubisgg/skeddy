@@ -5,14 +5,23 @@ const session = authClient.useSession()
 const access = usePanelAccess()
 
 const navigation = computed(() => {
-  // "Moje wizyty" and "Mój grafik" join the personal links with issues #5 and #8.
+  // "Moje wizyty" joins the personal links with issue #8.
   const personal: NavigationMenuItem[] = []
   const salon: NavigationMenuItem[] = []
+  if (access.value?.isEmployee) {
+    personal.push({ label: 'Mój grafik', icon: 'i-lucide-calendar-clock', to: '/panel/my-schedule' })
+  }
   if (access.value?.isAdmin) {
     salon.push({ label: 'Pracownicy', icon: 'i-lucide-users', to: '/panel/employees' })
   }
   if (access.value?.permissions.includes('services')) {
     salon.push({ label: 'Usługi', icon: 'i-lucide-scissors', to: '/panel/services' })
+  }
+  if (access.value?.permissions.includes('schedules')) {
+    salon.push({ label: 'Grafiki', icon: 'i-lucide-calendar-days', to: '/panel/schedules' })
+  }
+  if (access.value?.isAdmin) {
+    salon.push({ label: 'Ustawienia', icon: 'i-lucide-settings', to: '/panel/settings' })
   }
   return panelNavigation(personal, salon)
 })

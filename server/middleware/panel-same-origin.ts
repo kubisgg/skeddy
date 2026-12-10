@@ -34,10 +34,8 @@ function isOwnOrigin(origin: string, requestHost: string) {
   return trusted.some(entry => originOf(entry.trim()) === parsed.origin)
 }
 
+// Other schemes have the opaque origin "null", which a request from a sandboxed frame or a file would match.
 function originOf(url: string) {
-  try {
-    return new URL(url).origin
-  } catch {
-    return undefined
-  }
+  const parsed = URL.canParse(url) ? new URL(url) : undefined
+  return parsed?.protocol === 'http:' || parsed?.protocol === 'https:' ? parsed.origin : undefined
 }

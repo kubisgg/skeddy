@@ -7,15 +7,6 @@
     "postalCode": "50-123",
     "city": "Wrocław"
   },
-  "openingHours": [
-    { "day": "Poniedziałek", "hours": "10:00–20:00" },
-    { "day": "Wtorek", "hours": "10:00–20:00" },
-    { "day": "Środa", "hours": "10:00–20:00" },
-    { "day": "Czwartek", "hours": "10:00–20:00" },
-    { "day": "Piątek", "hours": "10:00–20:00" },
-    { "day": "Sobota", "hours": "09:00–16:00" },
-    { "day": "Niedziela", "hours": null }
-  ],
   "photos": [
     { "src": "/images/salon/interior.jpg", "alt": "Wnętrze barbera z ceglaną ścianą i skórzanymi fotelami" },
     { "src": "/images/salon/fade.jpg", "alt": "Barber cieniuje boki maszynką" },

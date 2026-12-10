@@ -32,3 +32,15 @@ export function normalizeForSearch(text: string) {
     .replace(/ł/g, 'l')
     .trim()
 }
+
+const dateFormatter = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long' })
+
+/** "YYYY-MM-DD" as e.g. "śr., 17 grudnia". */
+export function formatDate(date: string) {
+  return dateFormatter.format(new Date(`${date}T00:00:00Z`))
+}
+
+/** "10:00 – 18:00"; every page shows hour ranges through this, so they all look the same. */
+export function formatHours(hours: { start_time: string, end_time: string }) {
+  return `${hours.start_time} – ${hours.end_time}`
+}

@@ -74,12 +74,17 @@ test.describe('panel', () => {
     await expect(page).toHaveURL('/panel')
   })
 
-  test('an employee without permissions sees an empty panel and no employee management', async ({ page }) => {
+  test('an employee without permissions sees only their own schedule', async ({ page }) => {
     await page.goto('/login')
     await logIn(page, employee.email)
     await expect(page).toHaveURL('/panel')
-    await expect(page.getByText('Na razie nic tu nie ma')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Pracownicy' })).toHaveCount(0)
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveText(['Mój grafik'])
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Mój grafik' }).click()
+    await expect(page.getByRole('heading', { name: 'Mój grafik' })).toBeVisible()
+    // The seed gives Leo hours on Sunday, when the salon is closed.
+    await expect(page.getByRole('listitem').filter({ hasText: 'Niedziela' })).toContainText('Salon zamknięty')
+    await expect(page.getByRole('button', { name: 'Zapisz' })).toHaveCount(0)
 
     await page.goto('/panel/employees')
     await expect(page.getByText('403')).toBeVisible()

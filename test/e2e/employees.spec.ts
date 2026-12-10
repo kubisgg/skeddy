@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { admin, logIn, password, signInWithApi } from './accounts.ts'
+import { insecureOrigin } from './server.ts'
 
 // Tests run in parallel against one database, so each one adds its own employee.
 let counter = 0
@@ -101,9 +102,9 @@ test.describe('copying the password over plain HTTP', () => {
     expect((await api.post('/api/auth/sign-in/email', { data: { email: admin.email, password } })).ok()).toBe(true)
     const { cookies } = await api.storageState()
     await api.dispose()
-    await page.context().addCookies(cookies.map(({ name, value }) => ({ name, value, url: 'http://skeddy.test:3210' })))
+    await page.context().addCookies(cookies.map(({ name, value }) => ({ name, value, url: insecureOrigin })))
 
-    await page.goto('http://skeddy.test:3210/panel/employees')
+    await page.goto(`${insecureOrigin}/panel/employees`)
     expect(await page.evaluate(() => window.isSecureContext)).toBe(false)
 
     expect(await page.evaluate(() => 'clipboard' in navigator)).toBe(false)

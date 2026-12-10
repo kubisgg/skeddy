@@ -51,6 +51,11 @@ function fullName(employee: { name: string, last_name: string }) {
   return `${employee.name} ${employee.last_name}`
 }
 
+// Only the latest access reload may apply: an older one can finish later, and after leaving the page the
+// navigation has loaded the access itself.
+let accessRequest = 0
+onScopeDispose(() => accessRequest++)
+
 async function saved({ employee, password }: { employee: PanelEmployee, password?: string }) {
   const added = editing.value === null
   formOpen.value = false
@@ -58,7 +63,18 @@ async function saved({ employee, password }: { employee: PanelEmployee, password
   if (password) {
     reveal(fullName(employee), password)
   }
-  await refresh()
+  // The owner may have changed their own profile, e.g. deactivated it, which changes what the panel offers them.
+  const request = ++accessRequest
+  const refreshAccess = employee.id === session.value.data?.user.id
+    ? $fetch('/api/panel/me').then((access) => {
+        if (request === accessRequest) {
+          usePanelAccess().value = access
+        }
+      }, () => {
+        toast.add({ title: 'Nie udało się odświeżyć panelu. Odśwież stronę.', color: 'error', icon: 'i-lucide-circle-alert' })
+      })
+    : undefined
+  await Promise.all([refresh(), refreshAccess])
 }
 
 const resetting = ref<PanelEmployee>()

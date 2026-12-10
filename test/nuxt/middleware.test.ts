@@ -1,9 +1,11 @@
 import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
+import type { Permission } from '~~/shared/utils/permissions'
 import adminMiddleware from '~/middleware/admin'
 import employeeMiddleware from '~/middleware/employee'
 import guestMiddleware from '~/middleware/guest'
+import schedulesMiddleware from '~/middleware/schedules'
 import panelMiddleware from '~/middleware/panel.global'
 import servicesMiddleware from '~/middleware/services'
 
@@ -86,7 +88,8 @@ describe('panel middleware', () => {
 describe.each([
   ['admin', adminMiddleware, { ...access, isAdmin: true }, { ...access, isAdmin: false }],
   ['employee', employeeMiddleware, { ...access, isEmployee: true }, { ...access, isAdmin: true, isEmployee: false }],
-  ['services', servicesMiddleware, { ...access, permissions: ['services'] as Permission[] }, { ...access, permissions: ['bookings', 'schedules'] as Permission[] }]
+  ['services', servicesMiddleware, { ...access, permissions: ['services'] as Permission[] }, { ...access, permissions: ['bookings', 'schedules'] as Permission[] }],
+  ['schedules', schedulesMiddleware, { ...access, permissions: ['schedules'] as Permission[] }, { ...access, permissions: ['services', 'bookings'] as Permission[] }]
 ])('%s middleware', (_, middleware, allowed, denied) => {
   it('lets matching staff through', () => {
     usePanelAccess().value = allowed

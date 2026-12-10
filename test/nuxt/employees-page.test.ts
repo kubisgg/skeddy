@@ -7,7 +7,7 @@ import type { PanelEmployee } from '~~/server/utils/employees'
 
 const { addToast, api } = vi.hoisted(() => ({
   addToast: vi.fn(),
-  api: { list: vi.fn(), reset: vi.fn() }
+  api: { list: vi.fn(), reset: vi.fn(), me: vi.fn() }
 }))
 
 mockNuxtImport('useToast', () => () => ({ add: addToast }))
@@ -15,6 +15,7 @@ mockNuxtImport('authClient', () => ({ useSession: () => ref({ data: { user: { id
 registerEndpoint('/api/panel/employees', { method: 'GET', handler: () => api.list() })
 registerEndpoint('/api/panel/categories', () => [{ id: 1, name: 'Hair' }])
 registerEndpoint('/api/panel/employees/e1/reset-password', { method: 'POST', handler: () => api.reset() })
+registerEndpoint('/api/panel/me', () => api.me())
 
 const ola: PanelEmployee = { id: 'e1', name: 'Ola', last_name: 'Nowak', email: 'ola@skeddy.test', job_title: 'Barber', active: true, is_admin: false, categories: [{ id: 1, name: 'Hair' }], permissions: [] }
 const ivy: PanelEmployee = { ...ola, id: 'e2', name: 'Ivy', last_name: 'Brooks', active: false, categories: [] }
@@ -26,6 +27,7 @@ beforeEach(() => {
   addToast.mockReset()
   api.list.mockReset().mockReturnValue([ola, ivy, owner])
   api.reset.mockReset()
+  api.me.mockReset()
   clearNuxtData()
 })
 
@@ -86,6 +88,50 @@ describe('employees page', () => {
     await settle()
     expect(document.body.textContent).not.toContain('k7mq-x3fa-29wd')
     expect(wrapper.findComponent({ name: 'OneTimePasswordModal' }).exists()).toBe(false)
+    expect(api.me).not.toHaveBeenCalled()
+  })
+
+  it('reloads the panel access after the owner edits their own profile', async () => {
+    // Deactivating their own profile takes away "Mój grafik", so the navigation must not keep offering it.
+    usePanelAccess().value = { isAdmin: true, isEmployee: true, permissions: [] }
+    api.me.mockReturnValue({ isAdmin: true, isEmployee: false, permissions: [] })
+    const wrapper = await mountPage()
+    ;(wrapper.findAll('button').find(candidate => candidate.attributes('aria-label') === 'Edytuj: Sam Carter')!.element as HTMLButtonElement).click()
+    await settle()
+    wrapper.findComponent({ name: 'EmployeeForm' }).vm.$emit('saved', { employee: { ...owner, active: false } })
+    await settle()
+    expect(usePanelAccess().value).toEqual({ isAdmin: true, isEmployee: false, permissions: [] })
+  })
+
+  it('keeps the access from the latest reload when an older one finishes last', async () => {
+    const pending: ((value: unknown) => void)[] = []
+    api.me.mockImplementation(() => new Promise((resolve) => {
+      pending.push(resolve)
+    }))
+    const wrapper = await mountPage()
+    for (const active of [false, true]) {
+      ;(wrapper.findAll('button').find(candidate => candidate.attributes('aria-label') === 'Edytuj: Sam Carter')!.element as HTMLButtonElement).click()
+      await settle()
+      wrapper.findComponent({ name: 'EmployeeForm' }).vm.$emit('saved', { employee: { ...owner, active } })
+      await settle()
+    }
+    pending[1]!({ isAdmin: true, isEmployee: true, permissions: [] })
+    await settle()
+    pending[0]!({ isAdmin: true, isEmployee: false, permissions: [] })
+    await settle()
+    expect(usePanelAccess().value).toEqual({ isAdmin: true, isEmployee: true, permissions: [] })
+  })
+
+  it('says so when the access cannot be reloaded after the owner edits their own profile', async () => {
+    api.me.mockImplementation(() => {
+      throw createError({ statusCode: 500 })
+    })
+    const wrapper = await mountPage()
+    ;(wrapper.findAll('button').find(candidate => candidate.attributes('aria-label') === 'Edytuj: Sam Carter')!.element as HTMLButtonElement).click()
+    await settle()
+    wrapper.findComponent({ name: 'EmployeeForm' }).vm.$emit('saved', { employee: owner })
+    await settle()
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Nie udało się odświeżyć panelu. Odśwież stronę.', color: 'error' }))
   })
 
   it('keeps the form open while it saves', async () => {

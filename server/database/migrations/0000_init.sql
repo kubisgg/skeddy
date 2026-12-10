@@ -40,6 +40,14 @@ CREATE TABLE `employee_category` (
 );
 --> statement-breakpoint
 CREATE INDEX `employee_category_category_id_idx` ON `employee_category` (`category_id`);--> statement-breakpoint
+CREATE TABLE `opening_hours` (
+	`weekday` integer PRIMARY KEY NOT NULL,
+	`start_time` text NOT NULL,
+	`end_time` text NOT NULL,
+	CONSTRAINT "opening_hours_weekday_check" CHECK("opening_hours"."weekday" between 0 and 6),
+	CONSTRAINT "opening_hours_time_check" CHECK("opening_hours"."start_time" < "opening_hours"."end_time")
+);
+--> statement-breakpoint
 CREATE TABLE `schedule_override` (
 	`employee_id` text NOT NULL,
 	`date` text NOT NULL,

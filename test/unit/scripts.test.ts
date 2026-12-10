@@ -47,6 +47,18 @@ describe('reset-db', () => {
     ])
   })
 
+  it('seeds opening hours with Sunday closed', () => {
+    const path = useTempDatabase()
+    expect(run('reset-db.ts').code).toBe(0)
+    const sqlite = new Database(path, { readonly: true })
+    const hours = sqlite.prepare('select weekday, start_time, end_time from opening_hours order by weekday').all()
+    sqlite.close()
+    expect(hours).toEqual([
+      ...[0, 1, 2, 3, 4].map(weekday => ({ weekday, start_time: '10:00', end_time: '20:00' })),
+      { weekday: 5, start_time: '09:00', end_time: '16:00' }
+    ])
+  })
+
   it('seeds profiles, a banned inactive employee and schedule overrides from today', () => {
     const path = useTempDatabase()
     expect(run('reset-db.ts').code).toBe(0)

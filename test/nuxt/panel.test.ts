@@ -49,25 +49,32 @@ describe('panel layout', () => {
     expect(wrapper.get('a[href="/"]').text()).toBe('Strona salonu')
   })
 
-  it('links the admin to the employees and services without a section heading', async () => {
+  function links(wrapper: Awaited<ReturnType<typeof mountLayout>>) {
+    return wrapper.get('nav').findAll('a, [data-slot="label"]').map(item => item.text())
+  }
+
+  it('gives an admin with a profile their schedule, then the salon links under a heading', async () => {
     usePanelAccess().value = { ...admin, permissions: [...admin.permissions] }
-    const wrapper = await mountLayout()
-    expect(wrapper.get('a[href="/panel/employees"]').text()).toBe('Pracownicy')
-    expect(wrapper.get('a[href="/panel/services"]').text()).toBe('Usługi')
-    expect(wrapper.text()).not.toContain('Salon')
+    expect(links(await mountLayout())).toEqual(['Mój grafik', 'Salon', 'Pracownicy', 'Usługi', 'Grafiki', 'Ustawienia'])
   })
 
-  it('has no employees or services link for other staff', async () => {
-    const wrapper = await mountLayout()
-    expect(wrapper.find('a[href="/panel/employees"]').exists()).toBe(false)
-    expect(wrapper.find('a[href="/panel/services"]').exists()).toBe(false)
+  it('gives an admin without a profile only the salon links, without a heading', async () => {
+    usePanelAccess().value = { ...admin, isEmployee: false, permissions: [...admin.permissions] }
+    expect(links(await mountLayout())).toEqual(['Pracownicy', 'Usługi', 'Grafiki', 'Ustawienia'])
   })
 
-  it('links staff with the services permission to the services only', async () => {
+  it('gives an employee with the schedules permission the schedule editor', async () => {
+    usePanelAccess().value = { ...employee, permissions: ['schedules'] }
+    expect(links(await mountLayout())).toEqual(['Mój grafik', 'Salon', 'Grafiki'])
+  })
+
+  it('gives other staff only their own schedule', async () => {
+    expect(links(await mountLayout())).toEqual(['Mój grafik'])
+  })
+
+  it('gives an employee with the services permission the services editor', async () => {
     usePanelAccess().value = { ...employee, permissions: ['services'] }
-    const wrapper = await mountLayout()
-    expect(wrapper.get('a[href="/panel/services"]').text()).toBe('Usługi')
-    expect(wrapper.find('a[href="/panel/employees"]').exists()).toBe(false)
+    expect(links(await mountLayout())).toEqual(['Mój grafik', 'Salon', 'Usługi'])
   })
 
   it('goes to /login after signing out', async () => {
@@ -108,8 +115,7 @@ describe('panel page', () => {
     const wrapper = await mountSuspended(PanelPage)
     expect(wrapper.get('h1').text()).toBe('Panel')
     expect(wrapper.text()).toContain('Witaj, Anna.')
-    expect(wrapper.get('a[href="/panel/employees"]').attributes('aria-label')).toBe('Pracownicy')
-    expect(wrapper.get('a[href="/panel/services"]').attributes('aria-label')).toBe('Usługi')
+    expect(wrapper.findAll('a').map(link => link.attributes('aria-label'))).toEqual(['Mój grafik', 'Pracownicy', 'Usługi', 'Grafiki', 'Ustawienia salonu'])
   })
 
   it('shows only the services section to staff with that permission', async () => {
@@ -119,7 +125,7 @@ describe('panel page', () => {
     expect(wrapper.get('a[href="/panel/services"]').attributes('aria-label')).toBe('Usługi')
   })
 
-  it.each([['an employee without sections', employee], ['unknown access', null]])('shows an empty state for %s', async (_, access) => {
+  it.each([['staff without sections', { ...employee, isEmployee: false }], ['unknown access', null]])('shows an empty state for %s', async (_, access) => {
     usePanelAccess().value = access
     const wrapper = await mountSuspended(PanelPage)
     expect(wrapper.find('a[href="/panel/employees"]').exists()).toBe(false)

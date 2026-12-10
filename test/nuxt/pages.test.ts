@@ -16,6 +16,8 @@ const services = [
   { id: 1, name: 'Strzyżenie męskie', category: 'Hair', price: 80, duration_minutes: 45 },
   { id: 2, name: 'Trymowanie brody', category: 'Beard', price: 60, duration_minutes: 30 }
 ]
+const openingHours = vi.hoisted(() => ({ respond: (): unknown => [{ weekday: 0, start_time: '10:00', end_time: '20:00' }] }))
+registerEndpoint('/api/opening-hours', () => openingHours.respond())
 
 describe('salon page', () => {
   // Each test starts from both lists loading; the responses stay cached under the same useFetch keys otherwise.
@@ -33,6 +35,7 @@ describe('salon page', () => {
     expect(wrapper.text()).toContain('2 usługi')
     expect(wrapper.text()).toContain('Trymowanie brody')
     expect(wrapper.text()).toContain('Marek Zieliński')
+    expect(wrapper.text()).toContain('Poniedziałek 10:00 – 20:00')
     await vi.waitFor(() => expect(document.title).toBe('Barber Odra | Skeddy'))
   })
 
@@ -52,6 +55,18 @@ describe('salon page', () => {
     const wrapper = await mountSuspended(IndexPage)
     expect(wrapper.text()).toContain('Nie udało się wczytać usług.')
     expect(wrapper.text()).toContain('Ten salon nie ma jeszcze dodanych pracowników.')
+  })
+
+  it('hides the employees when the opening hours their availability depends on cannot be loaded', async () => {
+    publicEmployees.respond = () => [{ id: 'm', name: 'Marek', last_name: 'Zieliński', job_title: 'Barber', rating_average: 4, rating_count: 2, categories: [], work_hours: [], schedule_overrides: [] }]
+    openingHours.respond = () => {
+      throw createError({ statusCode: 500 })
+    }
+    clearNuxtData()
+    const wrapper = await mountSuspended(IndexPage)
+    expect(wrapper.text()).toContain('Nie udało się wczytać godzin otwarcia.')
+    expect(wrapper.text()).toContain('Nie udało się wczytać pracowników.')
+    expect(wrapper.text()).not.toContain('Marek Zieliński')
   })
 })
 
