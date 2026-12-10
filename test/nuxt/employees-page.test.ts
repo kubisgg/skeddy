@@ -103,6 +103,25 @@ describe('employees page', () => {
     expect(usePanelAccess().value).toEqual({ isAdmin: true, isEmployee: false, permissions: [] })
   })
 
+  it('keeps the access from the latest reload when an older one finishes last', async () => {
+    const pending: ((value: unknown) => void)[] = []
+    api.me.mockImplementation(() => new Promise((resolve) => {
+      pending.push(resolve)
+    }))
+    const wrapper = await mountPage()
+    for (const active of [false, true]) {
+      ;(wrapper.findAll('button').find(candidate => candidate.attributes('aria-label') === 'Edytuj: Sam Carter')!.element as HTMLButtonElement).click()
+      await settle()
+      wrapper.findComponent({ name: 'EmployeeForm' }).vm.$emit('saved', { employee: { ...owner, active } })
+      await settle()
+    }
+    pending[1]!({ isAdmin: true, isEmployee: true, permissions: [] })
+    await settle()
+    pending[0]!({ isAdmin: true, isEmployee: false, permissions: [] })
+    await settle()
+    expect(usePanelAccess().value).toEqual({ isAdmin: true, isEmployee: true, permissions: [] })
+  })
+
   it('says so when the access cannot be reloaded after the owner edits their own profile', async () => {
     api.me.mockImplementation(() => {
       throw createError({ statusCode: 500 })

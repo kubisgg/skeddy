@@ -36,6 +36,7 @@ function showWarning(day: DayDraft) {
     :state="state"
     :validate="validate"
     :validate-on="attempted ? ['input', 'change', 'blur'] : []"
+    :disabled="saving"
     @submit="emit('save', fromDrafts(state.days))"
     @error="attempted = true"
   >

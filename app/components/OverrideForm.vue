@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ saved: [schedule: EmployeeSchedule], cancel: [] }>()
 
-const today = salonToday()
+const today = useSalonToday()
 const kindItems = [{ label: 'Dzień wolny', value: 'off' }, { label: 'Inne godziny', value: 'hours' }]
 
 const state = reactive({
@@ -36,7 +36,7 @@ const messages = {
 } as const
 
 function validate(): FormError[] {
-  return (parseOverrideInput(body.value, today).issues ?? []).map(({ field, code }) => ({
+  return (parseOverrideInput(body.value, today.value).issues ?? []).map(({ field, code }) => ({
     name: field,
     message: (messages[field] as Record<string, string>)[code]!
   }))

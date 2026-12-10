@@ -134,6 +134,13 @@ describe('WeekHoursEditor', () => {
     expect(wrapper.text()).toContain('Podaj obie godziny')
   })
 
+  it('locks the fields while the week is being saved, so no edit is lost when the saved week comes back', async () => {
+    const wrapper = await mount(WeekHoursEditor, { hours: schedule().work_hours, openingHours, openLabel: 'Pracuje', closedLabel: 'Wolne', saving: true })
+    expect(wrapper.get('[aria-label="Wtorek: pracuje"]').attributes('disabled')).toBeDefined()
+    await wrapper.setProps({ saving: false })
+    expect(wrapper.get('[aria-label="Wtorek: pracuje"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('shows no warnings without opening hours, as in the salon settings', async () => {
     const wrapper = await mount(WeekHoursEditor, { hours: schedule().work_hours, openLabel: 'Otwarte', closedLabel: 'Zamknięte' })
     expect(wrapper.text()).not.toContain('Salon zamknięty')
@@ -174,6 +181,22 @@ describe('OverrideForm', () => {
     expect(api.addOverride).toHaveBeenCalledWith({ date: '2030-01-08', start_time: null, end_time: null })
     expect(wrapper.text()).toContain('Ten dzień ma już wyjątek')
     expect(wrapper.emitted('saved')).toBeUndefined()
+  })
+
+  it('moves the earliest date on at midnight while the form stays open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    // 23:59:30 on 7 January in Warsaw.
+    vi.setSystemTime(new Date('2030-01-07T22:59:30Z'))
+    const wrapper = await mount(OverrideForm, { employeeId: 'e1', openingHours })
+    wrapper.findComponent(DateField).vm.$emit('update:modelValue', '2030-01-07')
+    expect(wrapper.findComponent(DateField).props('min')).toBe('2030-01-07')
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(wrapper.findComponent(DateField).props('min')).toBe('2030-01-08')
+    await wrapper.get('form').trigger('submit')
+    await settle()
+    expect(wrapper.text()).toContain('Wybierz dzisiejszą lub późniejszą datę')
+    expect(api.addOverride).not.toHaveBeenCalled()
   })
 
   it('refuses a past date and an end before the start', async () => {
@@ -470,6 +493,21 @@ describe('my schedule page', () => {
     expect(tuesday).toContain('Wyjątek: wt., 8 stycznia')
     expect(wednesday).toContain('10:00 – 14:00')
     expect(wednesday).toContain('Wyjątek: śr., 9 stycznia')
+  })
+
+  it('moves the week on at midnight while the page stays open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    // 23:59:30 on Monday 7 January in Warsaw; the override falls on that Monday.
+    vi.setSystemTime(new Date('2030-01-07T22:59:30Z'))
+    api.mySchedule.mockReturnValue(schedule('e1', { schedule_overrides: [{ date: '2030-01-07', start_time: null, end_time: null }] }))
+    const wrapper = await mount(MySchedulePage)
+    await settle()
+    expect(rows(wrapper)[0]).toContain('Wyjątek: pon., 7 stycznia')
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    // From Tuesday on, Monday means the next one, 14 January, which has no override.
+    expect(rows(wrapper)[0]).toContain('12:00 – 18:00')
+    expect(rows(wrapper)[0]).not.toContain('Wyjątek')
   })
 
   it('says when the schedule cannot be loaded', async () => {

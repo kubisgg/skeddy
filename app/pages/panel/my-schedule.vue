@@ -13,11 +13,12 @@ function addDays(date: string, days: number) {
   return day.toISOString().slice(0, 10)
 }
 
+const today = useSalonToday()
+
 // Each weekday shows its next date from today on, with the same override rule as the public calendar.
 const week = computed(() => {
-  const today = salonToday()
   return weekdayNames.map((day, weekday) => {
-    const date = addDays(today, (weekday - weekdayOf(today) + 7) % 7)
+    const date = addDays(today.value, (weekday - weekdayOf(today.value) + 7) % 7)
     const hours = schedule.value ? ownHours(date, schedule.value) : null
     const override = schedule.value?.schedule_overrides.some(entry => entry.date === date)
     return { day, weekday, hours, overrideDate: override ? formatDate(date) : undefined }
