@@ -76,6 +76,13 @@ export function replaceWorkHours(id: string, body: unknown) {
   return readSchedule(id)
 }
 
+// Overrides before today are history: the panel no longer lists them, so they cannot be changed either.
+function assertNotPast(date: string, now: Date) {
+  if (date < salonToday(now)) {
+    throw badRequest([{ field: 'date', code: 'past' }])
+  }
+}
+
 function overrideAt(id: string, date: string) {
   return and(eq(schedule_override.employee_id, id), eq(schedule_override.date, date))
 }
@@ -86,6 +93,9 @@ function overrideAt(id: string, date: string) {
  */
 export function saveOverride(id: string, body: unknown, previousDate?: string, now = new Date()) {
   findEmployee(id)
+  if (previousDate) {
+    assertNotPast(previousDate, now)
+  }
   const result = parseOverrideInput(body, salonToday(now))
   if (result.issues) {
     throw badRequest(result.issues)
@@ -108,8 +118,9 @@ export function saveOverride(id: string, body: unknown, previousDate?: string, n
   return readSchedule(id, now)
 }
 
-export function deleteOverride(id: string, date: string) {
+export function deleteOverride(id: string, date: string, now = new Date()) {
   findEmployee(id)
+  assertNotPast(date, now)
   useDb().delete(schedule_override).where(overrideAt(id, date)).run()
-  return readSchedule(id)
+  return readSchedule(id, now)
 }

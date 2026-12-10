@@ -296,6 +296,43 @@ describe('schedules page', () => {
     expect(wrapper.text()).toContain('czw., 10 stycznia')
   })
 
+  it('keeps unsaved weekly hours when an override is saved', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2030-01-07T10:00:00Z'))
+    api.addOverride.mockReturnValue(schedule('e1', { schedule_overrides: [] }))
+    const wrapper = await mount(SchedulesPage)
+    await settle()
+    await wrapper.get('[aria-label="Wtorek: pracuje"]').trigger('click')
+    expect(wrapper.get('[aria-label="Wtorek: pracuje"]').attributes('aria-checked')).toBe('true')
+
+    button('Dodaj wyjątek').click()
+    await settle()
+    const form = wrapper.findComponent(OverrideForm)
+    form.findComponent(DateField).vm.$emit('update:modelValue', '2030-01-10')
+    await form.get('form').trigger('submit')
+    await settle()
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Dodano wyjątek' }))
+    expect(wrapper.get('[aria-label="Wtorek: pracuje"]').attributes('aria-checked')).toBe('true')
+  })
+
+  it('ignores a save that finishes after another employee was picked', async () => {
+    let finish: (value: EmployeeSchedule) => void = () => {}
+    api.saveWeek.mockImplementation(() => new Promise((resolve) => {
+      finish = resolve
+    }))
+    const wrapper = await mount(SchedulesPage)
+    await settle()
+    await wrapper.findComponent(WeekHoursEditor).get('form').trigger('submit')
+    await settle()
+    await useRouter().replace({ query: { employee: 'e2' } })
+    await settle()
+    finish(schedule('e1', { work_hours: [] }))
+    await settle()
+    expect(wrapper.text()).toContain('Ivy Bennett jest nieaktywny')
+    expect(wrapper.findAll('[role="switch"][aria-checked="true"]')).toHaveLength(3)
+    await useRouter().replace({ query: {} })
+  })
+
   it('opens an override for editing', async () => {
     await mount(SchedulesPage)
     await settle()

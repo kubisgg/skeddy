@@ -30,18 +30,29 @@ const { data: schedule, error: scheduleError } = await useFetch<EmployeeSchedule
   immediate: !!selectedId.value,
   watch: [selectedId]
 })
-const fullName = computed(() => schedule.value ? `${schedule.value.employee.name} ${schedule.value.employee.last_name}` : '')
+function fullName(employee: { name: string, last_name: string }) {
+  return `${employee.name} ${employee.last_name}`
+}
 
-// Bumped whenever the server returns a schedule, so the week form starts again from what it stored.
+// A response can arrive after another employee was picked; it must not replace that employee's schedule.
+function show(saved: EmployeeSchedule) {
+  if (saved.employee.id === selectedId.value) {
+    schedule.value = saved
+  }
+}
+
+// Bumped after the week is saved, so the form starts again from what the server stored. Saving an override
+// leaves it alone, so unsaved weekly hours survive.
 const weekKey = ref(0)
-watch(schedule, () => weekKey.value++)
 const weekSaving = ref(false)
 
 async function saveWeek(week: (TimeRange | null)[]) {
   weekSaving.value = true
   try {
-    schedule.value = await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/work-hours`, { method: 'PUT', body: week })
-    toast.add({ title: `Zapisano godziny: ${fullName.value}`, color: 'success', icon: 'i-lucide-check' })
+    const saved = await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/work-hours`, { method: 'PUT', body: week })
+    show(saved)
+    weekKey.value++
+    toast.add({ title: `Zapisano godziny: ${fullName(saved.employee)}`, color: 'success', icon: 'i-lucide-check' })
   } catch {
     toast.add({ title: 'Nie udało się zapisać zmian. Spróbuj ponownie.', color: 'error', icon: 'i-lucide-circle-alert' })
   } finally {
@@ -69,7 +80,7 @@ function openForm(override?: DateHours) {
 
 function overrideSaved(saved: EmployeeSchedule) {
   const added = !editing.value
-  schedule.value = saved
+  show(saved)
   formOpen.value = false
   toast.add({ title: added ? 'Dodano wyjątek' : 'Zapisano wyjątek', color: 'success', icon: 'i-lucide-check' })
 }
@@ -86,7 +97,7 @@ function askToRemove(override: DateHours) {
 async function remove() {
   removeLoading.value = true
   try {
-    schedule.value = await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/overrides/${removing.value!.date}`, { method: 'DELETE' })
+    show(await $fetch<EmployeeSchedule>(`/api/panel/schedules/${selectedId.value}/overrides/${removing.value!.date}`, { method: 'DELETE' }))
     removeOpen.value = false
     toast.add({ title: 'Usunięto wyjątek', color: 'success', icon: 'i-lucide-check' })
   } catch {
@@ -129,13 +140,13 @@ async function remove() {
         color="neutral"
         variant="subtle"
         icon="i-lucide-user-x"
-        :title="`${fullName} jest nieaktywny`"
+        :title="`${fullName(schedule.employee)} jest nieaktywny`"
         description="Grafik nie pojawi się na stronie salonu, dopóki pracownik nie zostanie aktywowany."
       />
 
       <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <UPageCard title="Godziny tygodniowe" variant="subtle">
-          <WeekHoursEditor :key="weekKey" :hours="schedule.work_hours" :opening-hours="openingHours" open-label="Pracuje" closed-label="Wolne" :saving="weekSaving" @save="saveWeek" />
+          <WeekHoursEditor :key="`${schedule.employee.id}-${weekKey}`" :hours="schedule.work_hours" :opening-hours="openingHours" open-label="Pracuje" closed-label="Wolne" :saving="weekSaving" @save="saveWeek" />
         </UPageCard>
 
         <!-- UPageCard has no slot for header actions, so the title row is built in the body. -->
@@ -158,7 +169,7 @@ async function remove() {
       </div>
     </template>
 
-    <UModal v-model:open="formModalOpen" :close="{ disabled: formSaving }" :title="editing ? `Edycja wyjątku: ${formatDate(editing.date)}` : `Nowy wyjątek: ${fullName}`">
+    <UModal v-model:open="formModalOpen" :close="{ disabled: formSaving }" :title="editing ? `Edycja wyjątku: ${formatDate(editing.date)}` : `Nowy wyjątek: ${schedule ? fullName(schedule.employee) : ''}`">
       <template #body>
         <OverrideForm
           v-if="selectedId"

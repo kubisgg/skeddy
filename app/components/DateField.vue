@@ -31,7 +31,8 @@ function pick(value: unknown) {
   <UInputDate v-else v-model="date" :min-value="minValue" locale="pl-PL" v-bind="$attrs" @click="calendarOpen = true">
     <template #trailing>
       <UPopover v-model:open="calendarOpen" :content="{ align: 'end', onOpenAutoFocus: event => event.preventDefault() }">
-        <UButton color="neutral" variant="link" size="sm" icon="i-lucide-calendar" aria-label="Wybierz datę w kalendarzu" class="px-0" />
+        <!-- .stop: the field's own click handler would reopen the calendar this button just closed. -->
+        <UButton color="neutral" variant="link" size="sm" icon="i-lucide-calendar" aria-label="Wybierz datę w kalendarzu" class="px-0" @click.stop />
         <template #content>
           <UCalendar :model-value="date" :min-value="minValue" locale="pl-PL" :week-starts-on="1" class="p-2" @update:model-value="pick" />
         </template>

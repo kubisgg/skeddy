@@ -170,6 +170,13 @@ describe('employee schedules', () => {
       .rejects.toMatchObject({ statusCode: 400, data: { issues: [{ field: 'date', code: 'past' }] } })
     await expect(call('panel/schedules/[id]/overrides/[date].put.ts', { headers, params: { id, date: dateInDays(9) }, body: { date: dateInDays(9) } }))
       .rejects.toMatchObject({ statusCode: 404, message: 'No such override' })
+    // Overrides before today are history: they can be neither moved nor deleted.
+    db.insert(schema.schedule_override).values({ employee_id: id, date: dateInDays(-2), start_time: null, end_time: null }).run()
+    await expect(call('panel/schedules/[id]/overrides/[date].put.ts', { headers, params: { id, date: dateInDays(-2) }, body: { date: dateInDays(6) } }))
+      .rejects.toMatchObject({ statusCode: 400, data: { issues: [{ field: 'date', code: 'past' }] } })
+    await expect(call('panel/schedules/[id]/overrides/[date].delete.ts', { headers, params: { id, date: dateInDays(-2) } }))
+      .rejects.toMatchObject({ statusCode: 400, data: { issues: [{ field: 'date', code: 'past' }] } })
+    expect(db.select().from(schema.schedule_override).all().filter(row => row.employee_id === id).map(row => row.date)).toContain(dateInDays(-2))
     // Saving an override on its own date only changes its hours.
     await expect(call('panel/schedules/[id]/overrides/[date].put.ts', { headers, params: { id, date }, body: { date, start_time: '10:00', end_time: '12:00' } }))
       .resolves.toMatchObject({ schedule_overrides: [{ date, start_time: '10:00' }, { date: other }] })
