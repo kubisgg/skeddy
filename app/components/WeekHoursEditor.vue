@@ -40,7 +40,7 @@ function showWarning(day: DayDraft) {
     @error="attempted = true"
   >
     <ul class="divide-y divide-default">
-      <li v-for="(day, weekday) in state.days" :key="weekday" class="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0">
+      <li v-for="(day, weekday) in state.days" :key="weekday" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0">
         <span class="w-28 font-medium text-highlighted">{{ weekdayNames[weekday] }}</span>
         <USwitch v-model="day.open" :aria-label="`${weekdayNames[weekday]}: ${openLabel.toLowerCase()}`" />
         <UFormField v-if="day.open" :name="`days.${weekday}`">
@@ -50,7 +50,8 @@ function showWarning(day: DayDraft) {
             <TimeField v-model="day.end_time" :aria-label="`${weekdayNames[weekday]}, do`" />
           </div>
         </UFormField>
-        <span v-else class="text-muted">{{ closedLabel }}</span>
+        <!-- As tall as the time fields, so switching a day on or off does not move the rows below. -->
+        <span v-else class="leading-8 text-muted">{{ closedLabel }}</span>
         <OpeningHoursWarning v-if="showWarning(day)" :hours="day" :weekday="weekday" :opening-hours="openingHours!" />
       </li>
     </ul>
