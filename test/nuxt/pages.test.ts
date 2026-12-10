@@ -1,5 +1,5 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
 import App from '~/app.vue'
 import AppHeader from '~/components/AppHeader.vue'
@@ -18,8 +18,14 @@ const services = [
 ]
 
 describe('salon page', () => {
-  it('shows the salon, its services and employees', async () => {
+  // Each test starts from both lists loading; the responses stay cached under the same useFetch keys otherwise.
+  beforeEach(() => {
     publicServices.respond = () => services
+    publicEmployees.respond = () => []
+    clearNuxtData()
+  })
+
+  it('shows the salon, its services and employees', async () => {
     publicEmployees.respond = () => [{ id: 'm', name: 'Marek', last_name: 'Zieliński', job_title: 'Barber', rating_average: 4, rating_count: 2, categories: [], work_hours: [], schedule_overrides: [] }]
     const wrapper = await mountSuspended(IndexPage)
     expect(wrapper.get('h1').text()).toBe('Barber Odra')
@@ -34,8 +40,6 @@ describe('salon page', () => {
     publicEmployees.respond = () => {
       throw createError({ statusCode: 500 })
     }
-    // The first test's response stays cached under the same useFetch key.
-    clearNuxtData()
     const wrapper = await mountSuspended(IndexPage)
     expect(wrapper.text()).toContain('2 usługi')
     expect(wrapper.text()).toContain('Nie udało się wczytać pracowników.')
@@ -45,8 +49,6 @@ describe('salon page', () => {
     publicServices.respond = () => {
       throw createError({ statusCode: 500 })
     }
-    publicEmployees.respond = () => []
-    clearNuxtData()
     const wrapper = await mountSuspended(IndexPage)
     expect(wrapper.text()).toContain('Nie udało się wczytać usług.')
     expect(wrapper.text()).toContain('Ten salon nie ma jeszcze dodanych pracowników.')
