@@ -29,7 +29,7 @@ useSeoMeta({ description: salon.description })
         </p>
       </div>
 
-      <ServiceList :services="services" :error="!!servicesError" />
+      <ServiceList :services="services" :employees="employees" :error="!!servicesError" :employees-error="!!employeesError" />
     </div>
 
     <div class="grid gap-6">

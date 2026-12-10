@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availableHours, ownHours, type Schedule } from '../../shared/utils/availability.ts'
+import { availableHours, freeSlots, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
 
 // Monday to Friday 10–20, Saturday 9–16, Sunday closed.
 const openingHours = [
@@ -60,5 +60,42 @@ describe('ownHours', () => {
     expect(ownHours('2030-01-07', schedule(overrides))).toEqual({ start_time: '07:00', end_time: '12:00' })
     expect(ownHours('2030-01-12', schedule(overrides))).toBeNull()
     expect(ownHours('2030-01-13', schedule(overrides))).toEqual({ start_time: '10:00', end_time: '14:00' })
+  })
+})
+
+describe('freeSlots', () => {
+  const hours = { start_time: '10:00', end_time: '12:00' }
+
+  it('offers every 15-minute start where the whole visit fits before the end', () => {
+    expect(freeSlots(hours, 45)).toEqual(['10:00', '10:15', '10:30', '10:45', '11:00', '11:15'])
+  })
+
+  it('offers the last start that ends exactly at closing, and nothing longer than the day', () => {
+    expect(freeSlots(hours, 120)).toEqual(['10:00'])
+    expect(freeSlots(hours, 125)).toEqual([])
+  })
+
+  it('has nothing on a day off', () => {
+    expect(freeSlots(null, 30)).toEqual([])
+  })
+
+  it('skips starts that would overlap a busy range, but allows touching it', () => {
+    expect(freeSlots(hours, 30, [{ start_time: '10:30', end_time: '11:00' }])).toEqual(['10:00', '11:00', '11:15', '11:30'])
+  })
+
+  it('drops starts before the earliest minute', () => {
+    expect(freeSlots(hours, 30, [], toMinutes('10:15'))).toEqual(['10:15', '10:30', '10:45', '11:00', '11:15', '11:30'])
+    expect(freeSlots(hours, 30, [], toMinutes('10:16'))).toEqual(['10:30', '10:45', '11:00', '11:15', '11:30'])
+  })
+
+  it('counts the grid from the start of the hours', () => {
+    expect(freeSlots({ start_time: '09:10', end_time: '10:00' }, 30)).toEqual(['09:10', '09:25'])
+  })
+})
+
+describe('salonMinutes', () => {
+  it('counts the minutes since midnight in the salon, whatever the time zone of the machine', () => {
+    expect(salonMinutes(new Date('2030-01-07T09:05:00Z'))).toBe(toMinutes('10:05'))
+    expect(salonMinutes(new Date('2030-07-07T22:30:00Z'))).toBe(toMinutes('00:30'))
   })
 })
