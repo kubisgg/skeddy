@@ -13,16 +13,14 @@ function addDays(date: string, days: number) {
   return day.toISOString().slice(0, 10)
 }
 
-// Each weekday shows its next date from today on, so an override on that date replaces the weekly hours.
+// Each weekday shows its next date from today on, with the same override rule as the public calendar.
 const week = computed(() => {
   const today = salonToday()
   return weekdayNames.map((day, weekday) => {
     const date = addDays(today, (weekday - weekdayOf(today) + 7) % 7)
-    const override = schedule.value?.schedule_overrides.find(entry => entry.date === date)
-    const weekly = schedule.value?.work_hours.find(entry => entry.weekday === weekday)
-    const times = override ?? weekly
-    const hours = times?.start_time && times.end_time ? { start_time: times.start_time, end_time: times.end_time } : undefined
-    return { day, weekday, hours, overrideDate: override && formatDate(date) }
+    const hours = schedule.value ? ownHours(date, schedule.value) : null
+    const override = schedule.value?.schedule_overrides.some(entry => entry.date === date)
+    return { day, weekday, hours, overrideDate: override ? formatDate(date) : undefined }
   })
 })
 </script>

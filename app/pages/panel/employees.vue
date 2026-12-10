@@ -62,6 +62,8 @@ async function saved({ employee, password }: { employee: PanelEmployee, password
   const refreshAccess = employee.id === session.value.data?.user.id
     ? $fetch('/api/panel/me').then((access) => {
         usePanelAccess().value = access
+      }, () => {
+        toast.add({ title: 'Nie udało się odświeżyć panelu. Odśwież stronę.', color: 'error', icon: 'i-lucide-circle-alert' })
       })
     : undefined
   await Promise.all([refresh(), refreshAccess])

@@ -103,6 +103,18 @@ describe('employees page', () => {
     expect(usePanelAccess().value).toEqual({ isAdmin: true, isEmployee: false, permissions: [] })
   })
 
+  it('says so when the access cannot be reloaded after the owner edits their own profile', async () => {
+    api.me.mockImplementation(() => {
+      throw createError({ statusCode: 500 })
+    })
+    const wrapper = await mountPage()
+    ;(wrapper.findAll('button').find(candidate => candidate.attributes('aria-label') === 'Edytuj: Sam Carter')!.element as HTMLButtonElement).click()
+    await settle()
+    wrapper.findComponent({ name: 'EmployeeForm' }).vm.$emit('saved', { employee: owner })
+    await settle()
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Nie udało się odświeżyć panelu. Odśwież stronę.', color: 'error' }))
+  })
+
   it('keeps the form open while it saves', async () => {
     const wrapper = await mountPage()
     button('Dodaj pracownika').click()

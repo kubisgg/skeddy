@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availableHours, type Schedule } from '../../shared/utils/availability.ts'
+import { availableHours, ownHours, type Schedule } from '../../shared/utils/availability.ts'
 
 // Monday to Friday 10–20, Saturday 9–16, Sunday closed.
 const openingHours = [
@@ -51,5 +51,14 @@ describe('availableHours', () => {
   it('is not available when the hours lie wholly outside the opening hours', () => {
     const overrides = [{ date: '2030-01-07', start_time: '20:00', end_time: '22:00' }]
     expect(availableHours('2030-01-07', schedule(overrides), openingHours)).toBeNull()
+  })
+})
+
+describe('ownHours', () => {
+  it('takes an override over the weekly hours and ignores the opening hours', () => {
+    const overrides = [{ date: '2030-01-07', start_time: '07:00', end_time: '12:00' }, { date: '2030-01-12', start_time: null, end_time: null }]
+    expect(ownHours('2030-01-07', schedule(overrides))).toEqual({ start_time: '07:00', end_time: '12:00' })
+    expect(ownHours('2030-01-12', schedule(overrides))).toBeNull()
+    expect(ownHours('2030-01-13', schedule(overrides))).toEqual({ start_time: '10:00', end_time: '14:00' })
   })
 })

@@ -296,6 +296,33 @@ describe('schedules page', () => {
     expect(wrapper.text()).toContain('czw., 10 stycznia')
   })
 
+  it('keeps an override saved while a slower week save is still running', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2030-01-07T10:00:00Z'))
+    let finishWeek: (value: EmployeeSchedule) => void = () => {}
+    api.saveWeek.mockImplementation(() => new Promise((resolve) => {
+      finishWeek = resolve
+    }))
+    const added = { date: '2030-01-10', start_time: null, end_time: null }
+    api.addOverride.mockReturnValue(schedule('e1', { schedule_overrides: [added] }))
+    const wrapper = await mount(SchedulesPage)
+    await settle()
+    await wrapper.findComponent(WeekHoursEditor).get('form').trigger('submit')
+    await settle()
+
+    button('Dodaj wyjątek').click()
+    await settle()
+    const form = wrapper.findComponent(OverrideForm)
+    form.findComponent(DateField).vm.$emit('update:modelValue', '2030-01-10')
+    await form.get('form').trigger('submit')
+    await settle()
+    // The week response was read before the override was added, so its overrides are out of date.
+    finishWeek(schedule('e1', { work_hours: [], schedule_overrides: [] }))
+    await settle()
+    expect(wrapper.text()).toContain('czw., 10 stycznia')
+    expect(wrapper.findAll('[role="switch"][aria-checked="true"]')).toHaveLength(0)
+  })
+
   it('keeps unsaved weekly hours when an override is saved', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2030-01-07T10:00:00Z'))

@@ -7,6 +7,8 @@ import type { DateHours, TimeRange, WeekdayHours } from '~~/shared/utils/schedul
 const props = defineProps<{ schedule: EmployeeSchedule, openingHours: WeekdayHours[] }>()
 
 const toast = useToast()
+// Each response replaces only the part its request changed: a slower week save must not drop an override saved
+// in the meantime, nor the other way round.
 const schedule = ref(props.schedule)
 const employee = props.schedule.employee
 const base = `/api/panel/schedules/${employee.id}`
@@ -20,7 +22,8 @@ const weekSaving = ref(false)
 async function saveWeek(week: (TimeRange | null)[]) {
   weekSaving.value = true
   try {
-    schedule.value = await $fetch<EmployeeSchedule>(`${base}/work-hours`, { method: 'PUT', body: week })
+    const saved = await $fetch<EmployeeSchedule>(`${base}/work-hours`, { method: 'PUT', body: week })
+    schedule.value = { ...schedule.value, work_hours: saved.work_hours }
     weekKey.value++
     toast.add({ title: `Zapisano godziny: ${fullName}`, color: 'success', icon: 'i-lucide-check' })
   } catch {
@@ -50,7 +53,7 @@ function openForm(override?: DateHours) {
 
 function overrideSaved(saved: EmployeeSchedule) {
   const added = !editing.value
-  schedule.value = saved
+  schedule.value = { ...schedule.value, schedule_overrides: saved.schedule_overrides }
   formOpen.value = false
   toast.add({ title: added ? 'Dodano wyjątek' : 'Zapisano wyjątek', color: 'success', icon: 'i-lucide-check' })
 }
@@ -67,7 +70,8 @@ function askToRemove(override: DateHours) {
 async function remove() {
   removeLoading.value = true
   try {
-    schedule.value = await $fetch<EmployeeSchedule>(`${base}/overrides/${removing.value!.date}`, { method: 'DELETE' })
+    const saved = await $fetch<EmployeeSchedule>(`${base}/overrides/${removing.value!.date}`, { method: 'DELETE' })
+    schedule.value = { ...schedule.value, schedule_overrides: saved.schedule_overrides }
     removeOpen.value = false
     toast.add({ title: 'Usunięto wyjątek', color: 'success', icon: 'i-lucide-check' })
   } catch {
