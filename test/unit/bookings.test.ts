@@ -17,7 +17,8 @@ const visit = {
   start_time: '11:00',
   client_name: ' Anna ',
   client_last_name: ' Nowak ',
-  client_phone: '600 700 800'
+  client_phone: '600 700 800',
+  client_email: 'Anna@Example.com'
 }
 const haircut = { id: 1, name: 'Haircut', category_id: 1, duration_minutes: 45, price: 80 }
 
@@ -73,6 +74,7 @@ describe('POST /api/bookings', () => {
       client_name: 'Anna',
       client_last_name: 'Nowak',
       client_phone: '+48600700800',
+      client_email: 'anna@example.com',
       end_time: '11:45',
       price: 80,
       created_at: expect.any(Date)
@@ -81,7 +83,7 @@ describe('POST /api/bookings', () => {
 
   it('reports all invalid visit and contact fields together', async () => {
     const post = await loadRoute('bookings.post.ts')
-    const body = { service_id: '1', employee_id: '', date: '2030-02-30', start_time: '24:00', client_last_name: 'x'.repeat(51), client_phone: '123' }
+    const body = { service_id: '1', employee_id: '', date: '2030-02-30', start_time: '24:00', client_last_name: 'x'.repeat(51), client_phone: '123', client_email: 'anna' }
     await expect(post({ headers: new Headers(), body })).rejects.toMatchObject({
       statusCode: 400,
       data: {
@@ -92,7 +94,8 @@ describe('POST /api/bookings', () => {
           { field: 'start_time', code: 'invalid' },
           { field: 'client_name', code: 'required' },
           { field: 'client_last_name', code: 'too_long' },
-          { field: 'client_phone', code: 'invalid' }
+          { field: 'client_phone', code: 'invalid' },
+          { field: 'client_email', code: 'invalid' }
         ]
       }
     })
@@ -128,18 +131,22 @@ describe('POST /api/bookings', () => {
   it.each([
     ['the same time', 1, '11:00'],
     ['another service ending during the visit', 2, '10:45'],
-    ['another service starting during the visit', 2, '11:30']
+    ['another service starting during the visit', 2, '11:30'],
+    ['a visit ending right before it, without a break', 2, '10:30'],
+    ['a visit starting right after it, without a break', 2, '11:45']
   ])('returns 409 for %s', (_, service_id, start_time) => {
     createBooking(visit, now)
     expect(() => createBooking({ ...visit, service_id, start_time }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
     expect(db.select().from(schema.booking).all()).toHaveLength(1)
   })
 
-  it('allows visits immediately before and after the booking and another employee at the same time', () => {
-    createBooking(visit, now)
-    expect(createBooking({ ...visit, service_id: 2, start_time: '10:30' }, now).end_time).toBe('11:00')
-    expect(createBooking({ ...visit, service_id: 2, start_time: '11:45' }, now).end_time).toBe('12:15')
-    expect(createBooking({ ...visit, employee_id: 'ewa' }, now).employee.name).toBe('Ewa')
+  it('allows visits a break away from the booking and another employee at the same time', () => {
+    // Not today, when the visit before it would be too soon to book.
+    const later = { ...visit, date: '2030-01-10' }
+    createBooking(later, now)
+    expect(createBooking({ ...later, service_id: 2, start_time: '10:15' }, now).end_time).toBe('10:45')
+    expect(createBooking({ ...later, service_id: 2, start_time: '12:00' }, now).end_time).toBe('12:30')
+    expect(createBooking({ ...later, employee_id: 'ewa' }, now).employee.name).toBe('Ewa')
     expect(db.select().from(schema.booking).all()).toHaveLength(4)
   })
 
@@ -169,7 +176,7 @@ describe('GET /api/availability with bookings', () => {
       employee: { id: 'ola', name: 'Ola', last_name: 'Lis' },
       days: before.days.map(({ date, slots }) => ({
         date,
-        slots: date === visit.date || date === '2030-02-03' ? slots.filter(time => time <= '10:30' || time >= '11:45') : slots
+        slots: date === visit.date || date === '2030-02-03' ? slots.filter(time => time <= '10:15' || time >= '12:00') : slots
       }))
     })
   })

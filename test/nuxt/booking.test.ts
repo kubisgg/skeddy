@@ -94,7 +94,7 @@ function type(values: Record<string, string>) {
   }
 }
 
-const details = { client_name: ' Jan ', client_last_name: 'Kowalski', client_phone: '600 700 800' }
+const details = { client_name: ' Jan ', client_last_name: 'Kowalski', client_phone: '600 700 800', client_email: 'Jan@Example.com' }
 
 function submitForm() {
   dialog()!.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -160,7 +160,8 @@ describe('booking a visit', () => {
       start_time: '12:00',
       client_name: 'Jan',
       client_last_name: 'Kowalski',
-      client_phone: '+48600700800'
+      client_phone: '+48600700800',
+      client_email: 'jan@example.com'
     })
     expect(text()).toContain('Wizyta umówiona')
     for (const part of ['Strzyżenie premium', 'Aleksandra Nowacka', 'czw., 10 stycznia', '13:00 – 14:00', formatPrice(95)]) {
@@ -180,12 +181,14 @@ describe('booking a visit', () => {
     expect(errorOf('client_name')).toBe('Podaj imię')
     expect(errorOf('client_last_name')).toBe('Podaj nazwisko')
     expect(errorOf('client_phone')).toBe('Podaj numer telefonu')
+    expect(errorOf('client_email')).toBe('Podaj adres e-mail')
 
-    type({ client_name: 'Jan', client_last_name: 'x'.repeat(51), client_phone: '12345' })
+    type({ client_name: 'Jan', client_last_name: 'x'.repeat(51), client_phone: '12345', client_email: 'jan@' })
     await submit()
     expect(errorOf('client_name')).toBe('')
     expect(errorOf('client_last_name')).toBe('Maksymalnie 50 znaków')
     expect(errorOf('client_phone')).toBe('Podaj 9 cyfr albo numer z kodem kraju, np. +49')
+    expect(errorOf('client_email')).toBe('Podaj poprawny adres e-mail')
     expect(document.activeElement).toBe(field('client_last_name'))
     expect(api.book).not.toHaveBeenCalled()
   })
@@ -194,7 +197,7 @@ describe('booking a visit', () => {
     await openContactForm()
     type(details)
     await click('Zmień termin')
-    expect(text()).toContain('Wybrany termin: śr., 9 stycznia, 12:00 u Ola Nowak.')
+    expect(text()).toContain('Wybrany termin: śr., 9 stycznia, 12:00')
     expect(document.activeElement?.textContent?.trim()).toBe('12:00')
 
     await click('12:15')

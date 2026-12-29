@@ -1,3 +1,4 @@
+import { emailProblem } from './account-rules.ts'
 import { isDate, isTime } from './schedule-rules.ts'
 
 // Shared by the booking form and the public API, so both accept exactly the same values.
@@ -8,6 +9,7 @@ export interface BookingContact {
   client_last_name: string
   /** International format without separators, e.g. "+48600700800". */
   client_phone: string
+  client_email: string
 }
 
 export interface BookingInput extends BookingContact {
@@ -48,7 +50,7 @@ function normalizePhone(raw: string) {
   return valid ? phone : undefined
 }
 
-/** Trims the names and normalizes the phone number, or lists every invalid field. */
+/** Trims the names, normalizes the phone number and lowercases the email, or lists every invalid field. */
 export function parseBookingContact(value: unknown): ParseResult<BookingContact> {
   const body = asRecord(value)
   const issues: Issue<keyof BookingContact>[] = []
@@ -78,7 +80,12 @@ export function parseBookingContact(value: unknown): ParseResult<BookingContact>
     issues.push({ field: 'client_phone', code: 'invalid' })
   }
 
-  return issues.length ? { issues } : { data: { client_name, client_last_name, client_phone: client_phone! } }
+  const client_email = text('client_email').toLowerCase()
+  if (client_email && emailProblem(client_email)) {
+    issues.push({ field: 'client_email', code: 'invalid' })
+  }
+
+  return issues.length ? { issues } : { data: { client_name, client_last_name, client_phone: client_phone!, client_email } }
 }
 
 /** Checks the shape of a booking request; whether the time is free is for the server to decide. */

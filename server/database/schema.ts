@@ -145,6 +145,7 @@ export const booking = sqliteTable('booking', {
   client_name: text('client_name').notNull(),
   client_last_name: text('client_last_name').notNull(),
   client_phone: text('client_phone').notNull(),
+  client_email: text('client_email').notNull(),
   created_at: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull()
 }, table => [
   index('booking_employee_id_date_idx').on(table.employee_id, table.date),

@@ -14,7 +14,7 @@ test('a client picks a service and an employee, then a free day and time', async
   await expect(times.first()).toBeVisible()
   const time = (await times.first().textContent())!.trim()
   await times.first().click()
-  await expect(dialog.getByText('Wybrany termin:')).toContainText(`${time} u Maya Collins.`)
+  await expect(dialog.getByText('Wybrany termin:')).toContainText(time)
 })
 
 test('a client is told when the employee has no free times', async ({ page }, testInfo) => {

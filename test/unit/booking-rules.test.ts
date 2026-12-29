@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { bookingTextLimits, parseBookingContact, parseBookingInput } from '../../shared/utils/booking-rules.ts'
 
-const contact = { client_name: ' Anna ', client_last_name: ' Nowak ', client_phone: '600 700 800' }
+const contact = { client_name: ' Anna ', client_last_name: ' Nowak ', client_phone: '600 700 800', client_email: ' Anna@Example.com ' }
 const valid = { service_id: 1, employee_id: 'maya', date: '2030-01-07', start_time: '10:15', ...contact }
 
 describe('parseBookingContact', () => {
   it('trims the names and stores the phone in international format', () => {
     expect(parseBookingContact(contact)).toEqual({
-      data: { client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800' }
+      data: { client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800', client_email: 'anna@example.com' }
     })
   })
 
@@ -25,11 +25,16 @@ describe('parseBookingContact', () => {
     expect(parseBookingContact({ ...contact, client_phone })).toEqual({ issues: [{ field: 'client_phone', code: 'invalid' }] })
   })
 
-  it.each([null, 'text', { client_name: ' ', client_last_name: 7, client_phone: '' }])('reports every missing field for %j', (body) => {
+  it('rejects an address without a domain', () => {
+    expect(parseBookingContact({ ...contact, client_email: 'anna@' })).toEqual({ issues: [{ field: 'client_email', code: 'invalid' }] })
+  })
+
+  it.each([null, 'text', { client_name: ' ', client_last_name: 7, client_phone: '', client_email: ' ' }])('reports every missing field for %j', (body) => {
     expect(parseBookingContact(body).issues).toEqual([
       { field: 'client_name', code: 'required' },
       { field: 'client_last_name', code: 'required' },
-      { field: 'client_phone', code: 'required' }
+      { field: 'client_phone', code: 'required' },
+      { field: 'client_email', code: 'required' }
     ])
   })
 
@@ -46,7 +51,7 @@ describe('parseBookingContact', () => {
 describe('parseBookingInput', () => {
   it('returns the visit together with the normalized contact', () => {
     expect(parseBookingInput({ ...valid, price: 1 })).toEqual({
-      data: { service_id: 1, employee_id: 'maya', date: '2030-01-07', start_time: '10:15', client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800' }
+      data: { service_id: 1, employee_id: 'maya', date: '2030-01-07', start_time: '10:15', client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800', client_email: 'anna@example.com' }
     })
   })
 
@@ -63,7 +68,7 @@ describe('parseBookingInput', () => {
 
   it('lists visit and contact problems together', () => {
     expect(parseBookingInput(null).issues?.map(issue => issue.field)).toEqual([
-      'service_id', 'employee_id', 'date', 'start_time', 'client_name', 'client_last_name', 'client_phone'
+      'service_id', 'employee_id', 'date', 'start_time', 'client_name', 'client_last_name', 'client_phone', 'client_email'
     ])
   })
 })

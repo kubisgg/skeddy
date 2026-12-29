@@ -27,6 +27,7 @@ async function fillContact(page: Page) {
   await dialog.getByLabel('Imię').fill('Anna')
   await dialog.getByLabel('Nazwisko').fill('Nowak')
   await dialog.getByLabel('Telefon').fill('600 700 800')
+  await dialog.getByLabel('E-mail').fill('anna@example.com')
 }
 
 /** A booking request for the employee's first free time, as another client would send it. */
@@ -37,7 +38,7 @@ async function firstFreeBooking(page: Page, employee: string) {
   const employee_id = employees.find(entry => `${entry.name} ${entry.last_name}` === employee)!.id
   const { days } = await (await page.request.get('/api/availability', { params: { service_id, employee_id } })).json() as { days: { date: string, slots: string[] }[] }
   const day = days.find(entry => entry.slots.length)!
-  return { service_id, employee_id, date: day.date, start_time: day.slots[0]!, client_name: 'Jan', client_last_name: 'Kowalski', client_phone: '500600700' }
+  return { service_id, employee_id, date: day.date, start_time: day.slots[0]!, client_name: 'Jan', client_last_name: 'Kowalski', client_phone: '500600700', client_email: 'jan@example.com' }
 }
 
 test('a client books a visit and the time is no longer offered', async ({ page }, testInfo) => {

@@ -71,7 +71,7 @@ describe('schema', () => {
     db.insert(schema.employee).values({ user_id: 'booked', job_title: 'Barber' }).run()
     const { id: categoryId } = db.insert(schema.category).values({ name: 'Booked category' }).returning().get()
     const { id: serviceId } = db.insert(schema.service).values({ name: 'Strzyżenie', category_id: categoryId, price: 80, duration_minutes: 45 }).returning().get()
-    const booking = { employee_id: 'booked', service_id: serviceId, date: '2030-01-07', start_time: '10:00', end_time: '10:45', price: 80, client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800' }
+    const booking = { employee_id: 'booked', service_id: serviceId, date: '2030-01-07', start_time: '10:00', end_time: '10:45', price: 80, client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800', client_email: 'anna@example.com' }
     db.insert(schema.booking).values(booking).run()
 
     expect(() => db.delete(schema.user).where(eq(schema.user.id, 'booked')).run()).toThrow(/FOREIGN KEY/)

@@ -33,13 +33,15 @@ const submitButton = useTemplateRef('submitButton')
 const requiredMessages: Record<keyof BookingContact, string> = {
   client_name: 'Podaj imię',
   client_last_name: 'Podaj nazwisko',
-  client_phone: 'Podaj numer telefonu'
+  client_phone: 'Podaj numer telefonu',
+  client_email: 'Podaj adres e-mail'
 }
 
 const invalidMessages: Record<keyof BookingContact, string> = {
   client_name: `Maksymalnie ${bookingTextLimits.client_name} znaków`,
   client_last_name: `Maksymalnie ${bookingTextLimits.client_last_name} znaków`,
-  client_phone: 'Podaj 9 cyfr albo numer z kodem kraju, np. +49'
+  client_phone: 'Podaj 9 cyfr albo numer z kodem kraju, np. +49',
+  client_email: 'Podaj poprawny adres e-mail'
 }
 
 type BookingIssues = NonNullable<ReturnType<typeof parseBookingInput>['issues']>
@@ -109,24 +111,28 @@ onMounted(() => firstInput.value?.inputRef?.focus())
     :validate="validate"
     :loading-auto="false"
     :disabled="saving"
-    class="flex flex-col gap-4"
+    class="flex flex-1 flex-col gap-4"
     @submit="submit"
     @error="focusFirstError"
   >
-    <BookingSummary :service="service.name" :employee="employee.name" :date="date" :time="startTime" :price="service.price" />
+    <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-start sm:gap-8">
+      <BookingSummary class="sm:order-last" :service="service.name" :employee="employee.name" :date="date" :time="startTime" :price="service.price" />
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      <UFormField label="Imię" name="client_name" required>
-        <UInput ref="firstInput" v-model="contact.client_name" autocomplete="given-name" class="w-full" />
-      </UFormField>
-      <UFormField label="Nazwisko" name="client_last_name" required>
-        <UInput v-model="contact.client_last_name" autocomplete="family-name" class="w-full" />
-      </UFormField>
+      <div class="flex flex-col gap-4">
+        <UFormField label="Imię" name="client_name" required>
+          <UInput ref="firstInput" v-model="contact.client_name" autocomplete="given-name" class="w-full" />
+        </UFormField>
+        <UFormField label="Nazwisko" name="client_last_name" required>
+          <UInput v-model="contact.client_last_name" autocomplete="family-name" class="w-full" />
+        </UFormField>
+        <UFormField label="Telefon" name="client_phone" required>
+          <UInput v-model="contact.client_phone" type="tel" autocomplete="tel" placeholder="np. 600 700 800" class="w-full" />
+        </UFormField>
+        <UFormField label="E-mail" name="client_email" required>
+          <UInput v-model="contact.client_email" type="email" autocomplete="email" class="w-full" />
+        </UFormField>
+      </div>
     </div>
-
-    <UFormField label="Telefon" name="client_phone" required>
-      <UInput v-model="contact.client_phone" type="tel" autocomplete="tel" placeholder="np. 600 700 800" class="w-full" />
-    </UFormField>
 
     <UAlert
       v-if="failed"
@@ -137,7 +143,7 @@ onMounted(() => firstInput.value?.inputRef?.focus())
       role="alert"
     />
 
-    <div class="flex flex-wrap justify-end gap-2 border-t border-default pt-4">
+    <div class="mt-auto flex flex-wrap justify-end gap-2 border-t border-default pt-4">
       <UButton label="Zmień termin" color="neutral" variant="outline" :disabled="saving" @click="emit('back')" />
       <UButton ref="submitButton" type="submit" label="Umów wizytę" :loading="saving" />
     </div>

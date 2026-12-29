@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3db7efb0-9e12-4298-9205-dbb2d8870d8b",
+  "id": "6d363a98-577f-404a-a582-4a089e6efc6e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account": {
@@ -196,6 +196,13 @@
         },
         "client_phone": {
           "name": "client_phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "client_email": {
+          "name": "client_email",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
