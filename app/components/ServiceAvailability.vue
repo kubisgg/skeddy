@@ -17,6 +17,16 @@ const loading = ref(false)
 const failed = ref<'gone' | 'error'>()
 const date = ref<DateValue>()
 const slot = ref<string>()
+
+const step = ref<'times' | 'contact'>('times')
+const contact = ref<BookingContact>({ client_name: '', client_last_name: '', client_phone: '' })
+const saving = ref(false)
+const confirmation = ref<BookingConfirmation>()
+/** Why the client was sent back from the contact form to the times. */
+const notice = ref<'taken' | 'expired'>()
+/** The day to stay on after a conflict, also when the reload has to be retried. */
+let preferredDate: string | undefined
+
 // Only the latest request may fill the calendar, so switching employees quickly cannot show the wrong person's times.
 let request = 0
 
@@ -38,8 +48,9 @@ async function load() {
     const result = await $fetch('/api/availability', { query: { service_id: props.service.id, employee_id: id } })
     if (current !== request) return
     availability.value = result
-    const first = [...slotsByDate.value].find(([, times]) => times.length)
-    date.value = first ? parseDate(first[0]) : undefined
+    const freeDates = [...slotsByDate.value].filter(([, times]) => times.length).map(([day]) => day)
+    const day = freeDates.find(free => free === preferredDate) ?? freeDates[0]
+    date.value = day ? parseDate(day) : undefined
   } catch (error) {
     if (current !== request) return
     availability.value = undefined
@@ -78,11 +89,21 @@ const maxValue = computed(() => availability.value ? parseDate(availability.valu
 const slots = computed(() => date.value ? slotsByDate.value.get(date.value.toString()) ?? [] : [])
 const employeeName = computed(() => employeeItems.value.find(item => item.value === employeeId.value)?.label ?? '')
 
-watch(slots, (times) => {
-  if (slot.value && !times.includes(slot.value)) slot.value = undefined
+// A request in flight may still succeed, so its time is only checked again after it fails.
+watch([slots, saving], () => {
+  if (!slot.value || saving.value || slots.value.includes(slot.value)) return
+  slot.value = undefined
+  if (step.value === 'contact') {
+    notice.value = 'expired'
+    step.value = 'times'
+  }
 })
 
-watch(employeeId, load, { immediate: true })
+watch(employeeId, () => {
+  preferredDate = undefined
+  notice.value = undefined
+  load()
+}, { immediate: true })
 
 function isDateUnavailable(value: DateValue) {
   return !slotsByDate.value.get(value.toString())?.length
@@ -95,12 +116,85 @@ function pickDate(value: unknown) {
   date.value = picked
   slot.value = undefined
 }
+
+// Also blocks Escape and clicks outside: the open dialog does not pick up a change of `dismissible`.
+const dialogOpen = computed({
+  get: () => open.value,
+  set: (value) => {
+    if (value || !saving.value) open.value = value
+  }
+})
+
+function enterContact() {
+  notice.value = undefined
+  step.value = 'contact'
+}
+
+function timeTaken() {
+  // The server also refuses a time that came too close since the last tick.
+  now.value = new Date()
+  notice.value = slots.value.includes(slot.value!) ? 'taken' : 'expired'
+  preferredDate = date.value?.toString()
+  step.value = 'times'
+  load()
+}
+
+function offerGone() {
+  availability.value = undefined
+  date.value = undefined
+  slot.value = undefined
+  failed.value = 'gone'
+  step.value = 'times'
+}
+
+const timesStep = useTemplateRef('timesStep')
+const confirmed = useTemplateRef('confirmed')
+const summaryId = useId()
+
+// The contact form focuses its first field itself.
+watch(step, (current) => {
+  if (current === 'times') timesStep.value?.querySelector<HTMLElement>('[role="alert"], [aria-pressed="true"]')?.focus()
+}, { flush: 'post' })
+watch(confirmation, () => confirmed.value?.focus(), { flush: 'post' })
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="`Umów: ${service.name}`" :description="`${formatDuration(service.duration_minutes)} · ${formatPrice(service.price)}`">
+  <UModal
+    v-model:open="dialogOpen"
+    :close="{ disabled: saving }"
+    :title="confirmation ? 'Wizyta umówiona' : `Umów: ${service.name}`"
+    :description="step === 'times' ? `${formatDuration(service.duration_minutes)} · ${formatPrice(service.price)}` : undefined"
+  >
     <template #body>
-      <p v-if="employeesError" class="text-muted" role="alert">
+      <div v-if="confirmation" class="flex flex-col gap-4">
+        <div ref="confirmed" tabindex="-1" role="group" aria-label="Wizyta umówiona" :aria-describedby="summaryId" class="outline-none">
+          <BookingSummary
+            :id="summaryId"
+            :service="confirmation.service.name"
+            :employee="`${confirmation.employee.name} ${confirmation.employee.last_name}`"
+            :date="confirmation.date"
+            :time="formatHours(confirmation)"
+            :price="confirmation.price"
+          />
+        </div>
+        <UButton label="Zamknij" class="self-end" @click="dialogOpen = false" />
+      </div>
+
+      <BookingContactForm
+        v-else-if="step === 'contact' && employeeId && date && slot"
+        v-model:contact="contact"
+        v-model:saving="saving"
+        :service="service"
+        :employee="{ id: employeeId, name: employeeName }"
+        :date="date.toString()"
+        :start-time="slot"
+        @booked="confirmation = $event"
+        @back="step = 'times'"
+        @taken="timeTaken"
+        @gone="offerGone"
+      />
+
+      <p v-else-if="employeesError" class="text-muted" role="alert">
         Nie udało się wczytać pracowników. Odśwież stronę.
       </p>
 
@@ -108,7 +202,18 @@ function pickDate(value: unknown) {
         Tej usługi nie wykonuje teraz żaden pracownik.
       </p>
 
-      <div v-else class="flex flex-col gap-4">
+      <div v-else ref="timesStep" class="flex flex-col gap-4">
+        <UAlert
+          v-if="notice"
+          color="warning"
+          variant="soft"
+          icon="i-lucide-clock-alert"
+          :title="notice === 'taken' ? 'Ktoś właśnie zajął ten termin. Wybierz inny.' : 'Na ten termin jest już za późno. Wybierz inny.'"
+          role="alert"
+          tabindex="-1"
+          class="outline-none"
+        />
+
         <UFormField label="Pracownik" name="employee">
           <USelect v-model="employeeId" :items="employeeItems" placeholder="Wybierz pracownika" class="w-full" />
         </UFormField>
@@ -127,6 +232,9 @@ function pickDate(value: unknown) {
           variant="soft"
           icon="i-lucide-refresh-cw"
           title="Oferta salonu właśnie się zmieniła. Odśwież stronę, aby zobaczyć aktualne usługi i pracowników."
+          role="alert"
+          tabindex="-1"
+          class="outline-none"
         />
 
         <UAlert
@@ -186,9 +294,12 @@ function pickDate(value: unknown) {
               </p>
             </div>
 
-            <p v-if="date && slot" class="rounded-md bg-elevated p-3 text-sm" aria-live="polite">
-              Wybrany termin: <strong>{{ formatDate(date.toString()) }}, {{ slot }}</strong> u {{ employeeName }}.
-            </p>
+            <div v-if="date && slot" class="flex flex-wrap items-center justify-between gap-3 rounded-md bg-elevated p-3">
+              <p class="text-sm" aria-live="polite">
+                Wybrany termin: <strong>{{ formatDate(date.toString()) }}, {{ slot }}</strong> u {{ employeeName }}.
+              </p>
+              <UButton label="Dalej" class="ml-auto" @click="enterContact" />
+            </div>
           </div>
         </div>
       </div>
