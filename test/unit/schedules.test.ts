@@ -52,9 +52,13 @@ const scheduleRoutes: [string, Partial<FakeEvent>][] = [
   ['panel/schedules/[id]/overrides/[date].delete.ts', { params: { id: 'x', date: '2030-01-01' } }]
 ]
 const openingHoursRoute: [string, Partial<FakeEvent>] = ['panel/settings/opening-hours.put.ts', { body: week }]
+const visitBreakRoutes: [string, Partial<FakeEvent>][] = [
+  ['panel/settings/visit-break.get.ts', {}],
+  ['panel/settings/visit-break.put.ts', { body: { visit_break_minutes: 15 } }]
+]
 
 describe('schedule API access', () => {
-  it.each([...scheduleRoutes, openingHoursRoute, ['panel/my-schedule.get.ts', {}] as const])('%s answers 401 without a session', async (route, extra) => {
+  it.each([...scheduleRoutes, openingHoursRoute, ...visitBreakRoutes, ['panel/my-schedule.get.ts', {}] as const])('%s answers 401 without a session', async (route, extra) => {
     await expect(call(route, { headers: new Headers(), ...extra })).rejects.toMatchObject({ statusCode: 401 })
   })
 
@@ -69,9 +73,9 @@ describe('schedule API access', () => {
     await (route === 'panel/schedules/index.get.ts' ? expect(result).resolves.toBeInstanceOf(Array) : expect(result).rejects.toMatchObject({ statusCode: 404 }))
   })
 
-  it('lets only the admin change the opening hours', async () => {
+  it.each([openingHoursRoute, ...visitBreakRoutes])('%s lets only the admin through', async (route, extra) => {
     const { headers } = await createAccount('user', { permissions: ['schedules'] })
-    await expect(call(openingHoursRoute[0], { headers, ...openingHoursRoute[1] })).rejects.toMatchObject({ statusCode: 403 })
+    await expect(call(route, { headers, ...extra })).rejects.toMatchObject({ statusCode: 403 })
   })
 
   it.each([
@@ -100,6 +104,21 @@ describe('opening hours', () => {
     await expect(call('panel/settings/opening-hours.put.ts', { headers, body: invalid }))
       .rejects.toMatchObject({ statusCode: 400, data: { issues: [{ weekday: 6, code: 'order' }] } })
     await expect(call('opening-hours.get.ts', { headers: new Headers() })).resolves.toHaveLength(2)
+  })
+})
+
+describe('visit break', () => {
+  it('is 10 minutes until the admin changes it, and keeps the saved one after an invalid value', async () => {
+    const { headers } = await createAccount('admin')
+    const read = () => call('panel/settings/visit-break.get.ts', { headers })
+    await expect(read()).resolves.toEqual({ visit_break_minutes: 10 })
+    for (const visit_break_minutes of [20, 0]) {
+      await expect(call('panel/settings/visit-break.put.ts', { headers, body: { visit_break_minutes } })).resolves.toEqual({ visit_break_minutes })
+    }
+    for (const body of [{ visit_break_minutes: 7 }, null]) {
+      await expect(call('panel/settings/visit-break.put.ts', { headers, body })).rejects.toMatchObject({ statusCode: 400 })
+    }
+    await expect(read()).resolves.toEqual({ visit_break_minutes: 0 })
   })
 })
 

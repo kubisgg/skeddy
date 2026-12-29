@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6d363a98-577f-404a-a582-4a089e6efc6e",
+  "id": "ea000ca4-216a-4f4e-b228-c08e51c895c1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account": {
@@ -473,6 +473,39 @@
         "opening_hours_time_check": {
           "name": "opening_hours_time_check",
           "value": "\"opening_hours\".\"start_time\" < \"opening_hours\".\"end_time\""
+        }
+      }
+    },
+    "salon_settings": {
+      "name": "salon_settings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "visit_break_minutes": {
+          "name": "visit_break_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "salon_settings_id_check": {
+          "name": "salon_settings_id_check",
+          "value": "\"salon_settings\".\"id\" = 1"
+        },
+        "salon_settings_visit_break_check": {
+          "name": "salon_settings_visit_break_check",
+          "value": "\"salon_settings\".\"visit_break_minutes\" >= 0"
         }
       }
     },

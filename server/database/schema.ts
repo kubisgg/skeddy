@@ -102,6 +102,15 @@ export const opening_hours = sqliteTable('opening_hours', {
   check('opening_hours_time_check', sql`${table.start_time} < ${table.end_time}`)
 ])
 
+// One row for the whole salon, created by the first save; until then the defaults in the code apply.
+export const salon_settings = sqliteTable('salon_settings', {
+  id: integer('id').primaryKey(),
+  visit_break_minutes: integer('visit_break_minutes').notNull()
+}, table => [
+  check('salon_settings_id_check', sql`${table.id} = 1`),
+  check('salon_settings_visit_break_check', sql`${table.visit_break_minutes} >= 0`)
+])
+
 // Replaces the weekly hours on one date ("YYYY-MM-DD"); null times mean a day off.
 export const schedule_override = sqliteTable('schedule_override', {
   employee_id: text('employee_id').notNull().references(() => employee.user_id, { onDelete: 'cascade' }),

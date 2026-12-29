@@ -52,6 +52,7 @@ beforeAll(async () => {
 afterEach(() => {
   vi.useRealTimers()
   db.delete(schema.booking).run()
+  db.delete(schema.salon_settings).run()
 })
 
 describe('POST /api/bookings', () => {
@@ -148,6 +149,15 @@ describe('POST /api/bookings', () => {
     expect(createBooking({ ...later, service_id: 2, start_time: '12:00' }, now).end_time).toBe('12:30')
     expect(createBooking({ ...later, employee_id: 'ewa' }, now).employee.name).toBe('Ewa')
     expect(db.select().from(schema.booking).all()).toHaveLength(4)
+  })
+
+  it('follows the break set by the admin', () => {
+    db.insert(schema.salon_settings).values({ id: 1, visit_break_minutes: 0 }).run()
+    createBooking(visit, now)
+    expect(createBooking({ ...visit, service_id: 2, start_time: '11:45' }, now).start_time).toBe('11:45')
+
+    db.update(schema.salon_settings).set({ visit_break_minutes: 20 }).run()
+    expect(() => createBooking({ ...visit, service_id: 2, start_time: '12:30' }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
   })
 
   it('keeps the original price and end time after the service changes', ({ onTestFinished }) => {

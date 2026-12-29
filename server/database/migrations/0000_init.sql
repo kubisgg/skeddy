@@ -69,6 +69,13 @@ CREATE TABLE `opening_hours` (
 	CONSTRAINT "opening_hours_time_check" CHECK("opening_hours"."start_time" < "opening_hours"."end_time")
 );
 --> statement-breakpoint
+CREATE TABLE `salon_settings` (
+	`id` integer PRIMARY KEY NOT NULL,
+	`visit_break_minutes` integer NOT NULL,
+	CONSTRAINT "salon_settings_id_check" CHECK("salon_settings"."id" = 1),
+	CONSTRAINT "salon_settings_visit_break_check" CHECK("salon_settings"."visit_break_minutes" >= 0)
+);
+--> statement-breakpoint
 CREATE TABLE `schedule_override` (
 	`employee_id` text NOT NULL,
 	`date` text NOT NULL,

@@ -37,8 +37,16 @@ export const availabilityDays = 28
 /** A visit starts at least this long from now, so the client has time to get to the salon. */
 const bookingLeadMinutes = 30
 
-/** An employee's time between two visits, to clean up and get ready for the next client. */
-const visitBreakMinutes = 10
+/** Minutes between an employee's two visits, to clean up and get ready for the next client; the admin sets them for the whole salon. */
+export const defaultVisitBreak = 10
+export const visitBreakLimits = {
+  max: 60,
+  step: 5
+} as const
+
+export function isVisitBreak(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= visitBreakLimits.max && (value as number) % visitBreakLimits.step === 0
+}
 
 /** The date `days` after `date`, both "YYYY-MM-DD". */
 export function addDays(date: string, days: number) {
@@ -84,9 +92,9 @@ export function toTime(minutes: number) {
 
 /**
  * Start times ("HH:MM") on one day when a visit of `duration` minutes fits entirely inside `hours`
- * and leaves a break before and after each of the `busy` ranges. Starts before `earliest` (minutes since midnight) are dropped.
+ * and leaves `visitBreak` minutes before and after each of the `busy` ranges. Starts before `earliest` (minutes since midnight) are dropped.
  */
-export function freeSlots(hours: TimeRange | null, duration: number, busy: TimeRange[] = [], earliest = 0): string[] {
+export function freeSlots(hours: TimeRange | null, duration: number, visitBreak: number, busy: TimeRange[] = [], earliest = 0): string[] {
   if (!hours) {
     return []
   }
@@ -95,7 +103,7 @@ export function freeSlots(hours: TimeRange | null, duration: number, busy: TimeR
   const slots: string[] = []
   for (let start = toMinutes(hours.start_time); start + duration <= end; start += slotStepMinutes) {
     const finish = start + duration
-    if (start >= earliest && !taken.some(([from, to]) => start < to + visitBreakMinutes && from < finish + visitBreakMinutes)) {
+    if (start >= earliest && !taken.some(([from, to]) => start < to + visitBreak && from < finish + visitBreak)) {
       slots.push(toTime(start))
     }
   }

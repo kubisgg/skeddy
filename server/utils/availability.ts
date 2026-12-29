@@ -4,6 +4,7 @@ import { addDays, availabilityDays, availableHours, bookingCutoff, earliestStart
 import { salonToday } from '../../shared/utils/schedule-rules.ts'
 import { useDb } from './db.ts'
 import { findActiveEmployee } from './employees.ts'
+import { readSalonSettings } from './salon-settings.ts'
 import { listOpeningHours } from './schedules.ts'
 import { parseServiceId } from './services.ts'
 
@@ -56,6 +57,7 @@ export function loadAvailability(serviceId: number, employeeId: string, now = ne
     .from(booking)
     .where(and(eq(booking.employee_id, staff.id), between(booking.date, today, last))).all()
   const busy = Map.groupBy(visits, visit => visit.date)
+  const { visit_break_minutes } = readSalonSettings()
   const cutoff = bookingCutoff(now)
 
   function slotsOn(date: string) {
@@ -63,7 +65,7 @@ export function loadAvailability(serviceId: number, employeeId: string, now = ne
       return []
     }
     const hours = availableHours(date, schedule, openingHours)
-    return freeSlots(hours, bookable.duration_minutes, busy.get(date), earliestStart(date, cutoff))
+    return freeSlots(hours, bookable.duration_minutes, visit_break_minutes, busy.get(date), earliestStart(date, cutoff))
   }
 
   return { bookable, staff, today, slotsOn }

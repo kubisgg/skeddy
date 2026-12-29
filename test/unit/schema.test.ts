@@ -83,6 +83,11 @@ describe('schema', () => {
     expect(config.indexes.map(index => index.config.name)).toEqual(['booking_employee_id_date_idx', 'booking_service_id_idx'])
   })
 
+  it('holds one row of salon settings and rejects a negative break', () => {
+    expect(() => db.insert(schema.salon_settings).values({ id: 2, visit_break_minutes: 10 }).run()).toThrow(/salon_settings_id_check/)
+    expect(() => db.insert(schema.salon_settings).values({ id: 1, visit_break_minutes: -5 }).run()).toThrow(/salon_settings_visit_break_check/)
+  })
+
   it('indexes verification identifiers', () => {
     expect(getTableConfig(schema.verification).indexes.map(index => index.config.name)).toEqual(['verification_identifier_idx'])
   })
