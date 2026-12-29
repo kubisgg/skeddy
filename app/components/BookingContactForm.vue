@@ -7,6 +7,7 @@ const props = defineProps<{
   employee: { id: string, name: string }
   date: string
   startTime: string
+  attemptId: string
 }>()
 
 const emit = defineEmits<{
@@ -75,7 +76,7 @@ async function submit() {
   failed.value = false
   let fieldErrors: FormError[] = []
   try {
-    const body: BookingInput = { service_id: props.service.id, employee_id: props.employee.id, date: props.date, start_time: props.startTime, price: props.service.price, duration_minutes: props.service.duration_minutes, ...data }
+    const body: BookingInput = { service_id: props.service.id, employee_id: props.employee.id, date: props.date, start_time: props.startTime, price: props.service.price, duration_minutes: props.service.duration_minutes, attempt_id: props.attemptId, ...data }
     // Not annotated: $fetch would infer its result from the annotation and hide a mismatch with the API.
     const confirmation = await $fetch('/api/bookings', { method: 'POST', body })
     emit('booked', confirmation)

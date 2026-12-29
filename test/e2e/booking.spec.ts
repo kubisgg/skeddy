@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { addEmployee } from './accounts.ts'
 import { expect, test } from './fixtures.ts'
+import { newAttemptId } from '../../shared/utils/booking-rules.ts'
 
 const service = 'Men\'s haircut'
 // Every test books its own employee, because all browsers share one database.
@@ -38,7 +39,7 @@ async function firstFreeBooking(page: Page, employee: string) {
   const employee_id = employees.find(entry => `${entry.name} ${entry.last_name}` === employee)!.id
   const { days } = await (await page.request.get('/api/availability', { params: { service_id, employee_id } })).json() as { days: { date: string, slots: string[] }[] }
   const day = days.find(entry => entry.slots.length)!
-  return { service_id, employee_id, date: day.date, start_time: day.slots[0]!, price, duration_minutes, client_name: 'Jan', client_last_name: 'Kowalski', client_phone: '500600700', client_email: 'jan@example.com' }
+  return { service_id, employee_id, date: day.date, start_time: day.slots[0]!, price, duration_minutes, client_name: 'Jan', client_last_name: 'Kowalski', client_phone: '500600700', client_email: 'jan@example.com', attempt_id: newAttemptId() }
 }
 
 test('a client books a visit and the time is no longer offered', async ({ page }, testInfo) => {
@@ -82,8 +83,27 @@ test('a client whose time was just taken picks another one without retyping thei
   await expect(dialog.getByRole('heading', { name: 'Wizyta umówiona' })).toBeVisible()
 })
 
+test('a client who lost the answer gets the visit already booked instead of a second one', async ({ page }, testInfo) => {
+  const employee = await addEmployee(page, testInfo, staff)
+  const dialog = page.getByRole('dialog')
+  const time = await openContactForm(page, employee)
+  await fillContact(page)
+
+  // The server books the visit, but its answer never reaches the page.
+  await page.route('**/api/bookings', async (route) => {
+    expect((await route.fetch()).status()).toBe(201)
+    await route.abort()
+  }, { times: 1 })
+  await dialog.getByRole('button', { name: 'Umów wizytę' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Nie udało się umówić wizyty.')
+
+  await dialog.getByRole('button', { name: 'Umów wizytę' }).click()
+  await expect(dialog.getByRole('heading', { name: 'Wizyta umówiona' })).toBeVisible()
+  await expect(dialog).toContainText(`${time} – `)
+})
+
 test('only one of several simultaneous requests for the same time gets it', async ({ page }, testInfo) => {
   const booking = await firstFreeBooking(page, await addEmployee(page, testInfo, staff))
-  const responses = await Promise.all(Array.from({ length: 5 }, () => page.request.post('/api/bookings', { data: booking })))
+  const responses = await Promise.all(Array.from({ length: 5 }, () => page.request.post('/api/bookings', { data: { ...booking, attempt_id: newAttemptId() } })))
   expect(responses.map(response => response.status()).sort()).toEqual([201, 409, 409, 409, 409])
 })

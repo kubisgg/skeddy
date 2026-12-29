@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { bookingTextLimits, parseBookingContact, parseBookingInput } from '../../shared/utils/booking-rules.ts'
+import { bookingTextLimits, newAttemptId, parseBookingContact, parseBookingInput } from '../../shared/utils/booking-rules.ts'
 
 const contact = { client_name: ' Anna ', client_last_name: ' Nowak ', client_phone: '600 700 800', client_email: ' Anna@Example.com ' }
-const valid = { service_id: 1, employee_id: 'maya', date: '2030-01-07', start_time: '10:15', price: 80, duration_minutes: 45, ...contact }
+const valid = { service_id: 1, employee_id: 'maya', date: '2030-01-07', start_time: '10:15', price: 80, duration_minutes: 45, attempt_id: newAttemptId(), ...contact }
 
 describe('parseBookingContact', () => {
   it('trims the names and stores the phone in international format', () => {
@@ -58,7 +58,7 @@ describe('parseBookingContact', () => {
 describe('parseBookingInput', () => {
   it('returns the visit together with the normalized contact', () => {
     expect(parseBookingInput({ ...valid, end_time: '23:00' })).toEqual({
-      data: { service_id: 1, employee_id: 'maya', date: '2030-01-07', start_time: '10:15', price: 80, duration_minutes: 45, client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800', client_email: 'anna@example.com' }
+      data: { service_id: 1, employee_id: 'maya', date: '2030-01-07', start_time: '10:15', price: 80, duration_minutes: 45, attempt_id: valid.attempt_id, client_name: 'Anna', client_last_name: 'Nowak', client_phone: '+48600700800', client_email: 'anna@example.com' }
     })
   })
 
@@ -70,14 +70,15 @@ describe('parseBookingInput', () => {
     ['date', '2030-02-30'],
     ['start_time', '24:00'],
     ['price', '80'],
-    ['duration_minutes', undefined]
+    ['duration_minutes', undefined],
+    ['attempt_id', 'x']
   ])('rejects %s = %j', (field, value) => {
     expect(parseBookingInput({ ...valid, [field]: value })).toEqual({ issues: [{ field, code: 'invalid' }] })
   })
 
   it('lists visit and contact problems together', () => {
     expect(parseBookingInput(null).issues?.map(issue => issue.field)).toEqual([
-      'service_id', 'employee_id', 'date', 'start_time', 'price', 'duration_minutes', 'client_name', 'client_last_name', 'client_phone', 'client_email'
+      'service_id', 'employee_id', 'date', 'start_time', 'price', 'duration_minutes', 'attempt_id', 'client_name', 'client_last_name', 'client_phone', 'client_email'
     ])
   })
 })

@@ -28,6 +28,7 @@ CREATE TABLE `booking` (
 	`client_last_name` text NOT NULL,
 	`client_phone` text NOT NULL,
 	`client_email` text NOT NULL,
+	`attempt_id` text NOT NULL,
 	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
 	FOREIGN KEY (`employee_id`) REFERENCES `employee`(`user_id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`service_id`) REFERENCES `service`(`id`) ON UPDATE no action ON DELETE no action,

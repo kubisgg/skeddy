@@ -21,6 +21,7 @@ const slot = ref<string>()
 const step = ref<'times' | 'contact'>('times')
 const contact = ref<BookingContact>({ client_name: '', client_last_name: '', client_phone: '', client_email: '' })
 const saving = ref(false)
+const attemptId = newAttemptId()
 const confirmation = ref<BookingConfirmation>()
 /** Why the client was sent back from the contact form to the times. */
 const notice = ref<'taken' | 'expired'>()
@@ -200,6 +201,7 @@ watch(step, (current) => {
         :employee="{ id: employeeId, name: employeeName }"
         :date="date.toString()"
         :start-time="slot"
+        :attempt-id="attemptId"
         @booked="confirmation = $event"
         @back="step = 'times'"
         @taken="timeTaken"

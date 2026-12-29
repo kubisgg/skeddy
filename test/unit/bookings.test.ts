@@ -1,12 +1,12 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as schema from '../../server/database/schema.ts'
-import type { BookingConfirmation } from '../../shared/utils/booking-rules.ts'
+import { newAttemptId, type BookingConfirmation } from '../../shared/utils/booking-rules.ts'
 import { useTempDatabase } from './support/env.ts'
 import { importServer, loadRoute, stubNitroGlobals, type FakeEvent } from './support/nitro.ts'
 
 let db: ReturnType<typeof import('../../server/utils/db.ts').useDb>
-let createBooking: (body: unknown, now: Date) => BookingConfirmation
+let sendBooking: (body: unknown, now: Date) => BookingConfirmation
 
 // Monday at 10:00 in Warsaw.
 const now = new Date('2030-01-07T09:00:00Z')
@@ -17,10 +17,15 @@ const visit = {
   start_time: '11:00',
   price: 80,
   duration_minutes: 45,
+  attempt_id: '0123456789abcdef0123456789abcdef',
   client_name: ' Anna ',
   client_last_name: ' Nowak ',
   client_phone: '600 700 800',
   client_email: 'Anna@Example.com'
+}
+/** Books as a new client each time. */
+function createBooking(body: object, at: Date) {
+  return sendBooking({ ...body, attempt_id: newAttemptId() }, at)
 }
 const trim = { service_id: 2, duration_minutes: 30 }
 const haircut = { id: 1, name: 'Haircut', category_id: 1, duration_minutes: 45, price: 80 }
@@ -29,7 +34,7 @@ beforeAll(async () => {
   useTempDatabase()
   stubNitroGlobals()
   db = (await import('../../server/utils/db.ts')).useDb()
-  ;({ createBooking } = await importServer<{ createBooking: typeof createBooking }>('utils/bookings.ts'))
+  ;({ createBooking: sendBooking } = await importServer<{ createBooking: typeof sendBooking }>('utils/bookings.ts'))
 
   db.insert(schema.category).values([{ id: 1, name: 'Hair' }, { id: 2, name: 'Coloring' }]).run()
   db.insert(schema.service).values([
@@ -99,6 +104,7 @@ describe('POST /api/bookings', () => {
           { field: 'start_time', code: 'invalid' },
           { field: 'price', code: 'invalid' },
           { field: 'duration_minutes', code: 'invalid' },
+          { field: 'attempt_id', code: 'invalid' },
           { field: 'client_name', code: 'required' },
           { field: 'client_last_name', code: 'too_long' },
           { field: 'client_phone', code: 'invalid' },
@@ -163,6 +169,24 @@ describe('POST /api/bookings', () => {
     expect(createBooking({ ...later, ...trim, start_time: '12:00' }, now).end_time).toBe('12:30')
     expect(createBooking({ ...later, employee_id: 'ewa' }, now).employee.name).toBe('Ewa')
     expect(db.select().from(schema.booking).all()).toHaveLength(4)
+  })
+
+  it('returns the booked visit when the same attempt repeats it, with the latest contact details', ({ onTestFinished }) => {
+    const first = sendBooking(visit, now)
+    onTestFinished(() => {
+      db.update(schema.service).set(haircut).where(eq(schema.service.id, haircut.id)).run()
+    })
+    // Neither a change of the service nor the time coming too close may turn the retry into a refusal.
+    db.update(schema.service).set({ price: 100 }).where(eq(schema.service.id, haircut.id)).run()
+    const later = new Date('2030-01-07T09:45:00Z')
+    expect(sendBooking({ ...visit, client_phone: '500 600 700' }, later)).toEqual(first)
+    expect(db.select().from(schema.booking).all()).toEqual([expect.objectContaining({ client_phone: '+48500600700', price: 80 })])
+  })
+
+  it('books another time with the same attempt as a separate visit', () => {
+    sendBooking(visit, now)
+    expect(sendBooking({ ...visit, date: '2030-01-10' }, now).date).toBe('2030-01-10')
+    expect(db.select().from(schema.booking).all()).toHaveLength(2)
   })
 
   it('follows the break set by the admin', () => {

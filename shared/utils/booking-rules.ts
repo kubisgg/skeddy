@@ -22,6 +22,8 @@ export interface BookingInput extends BookingContact {
   /** The terms the client saw; the server refuses the booking when the service has changed since. */
   price: number
   duration_minutes: number
+  /** From `newAttemptId`; the same for every request the open dialog sends. */
+  attempt_id: string
 }
 
 /** What the client gets back after booking: the visit as stored, without their contact details. */
@@ -93,9 +95,14 @@ export function parseBookingContact(value: unknown): ParseResult<BookingContact>
   return issues.length ? { issues } : { data: { client_name, client_last_name, client_phone: client_phone!, client_email } }
 }
 
+/** 128 random bits as hex; `crypto.randomUUID` is missing on pages served over plain HTTP. */
+export function newAttemptId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
 /** Checks the shape of a booking request; whether the time is free is for the server to decide. */
 export function parseBookingInput(value: unknown): ParseResult<BookingInput> {
-  const { service_id, employee_id, date, start_time, price, duration_minutes } = asRecord(value)
+  const { service_id, employee_id, date, start_time, price, duration_minutes, attempt_id } = asRecord(value)
   const contact = parseBookingContact(value)
   const issues: Issue<keyof BookingInput>[] = []
 
@@ -117,6 +124,9 @@ export function parseBookingInput(value: unknown): ParseResult<BookingInput> {
   if (!Number.isSafeInteger(duration_minutes)) {
     issues.push({ field: 'duration_minutes', code: 'invalid' })
   }
+  if (typeof attempt_id !== 'string' || !/^[0-9a-f]{32}$/.test(attempt_id)) {
+    issues.push({ field: 'attempt_id', code: 'invalid' })
+  }
 
   if (contact.issues || issues.length) {
     return { issues: [...issues, ...contact.issues ?? []] }
@@ -129,6 +139,7 @@ export function parseBookingInput(value: unknown): ParseResult<BookingInput> {
       start_time: start_time as string,
       price: price as number,
       duration_minutes: duration_minutes as number,
+      attempt_id: attempt_id as string,
       ...contact.data
     }
   }

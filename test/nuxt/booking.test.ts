@@ -160,6 +160,7 @@ describe('booking a visit', () => {
       start_time: '12:00',
       price: 80,
       duration_minutes: 45,
+      attempt_id: expect.stringMatching(/^[0-9a-f]{32}$/),
       client_name: 'Jan',
       client_last_name: 'Kowalski',
       client_phone: '+48600700800',
