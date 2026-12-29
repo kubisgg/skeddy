@@ -132,6 +132,27 @@ export const service = sqliteTable('service', {
   check('service_archived_check', sql`${table.archived_at} is null or ${table.active} = 0`)
 ])
 
+// end_time and price are copied from the service when the visit is booked, so editing the service later does not
+// change visits clients already agreed to. No cascade: an employee or service with visits cannot be deleted.
+export const booking = sqliteTable('booking', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  employee_id: text('employee_id').notNull().references(() => employee.user_id),
+  service_id: integer('service_id').notNull().references(() => service.id),
+  date: text('date').notNull(),
+  start_time: text('start_time').notNull(),
+  end_time: text('end_time').notNull(),
+  price: integer('price').notNull(),
+  client_name: text('client_name').notNull(),
+  client_last_name: text('client_last_name').notNull(),
+  client_phone: text('client_phone').notNull(),
+  created_at: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull()
+}, table => [
+  index('booking_employee_id_date_idx').on(table.employee_id, table.date),
+  index('booking_service_id_idx').on(table.service_id),
+  check('booking_time_check', sql`${table.start_time} < ${table.end_time}`),
+  check('booking_price_check', sql`${table.price} >= 0`)
+])
+
 export const user_permission = sqliteTable('user_permission', {
   user_id: text('user_id').notNull().references(() => user.id, { onDelete: 'cascade' }),
   permission: text('permission').notNull()

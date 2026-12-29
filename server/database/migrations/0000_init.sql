@@ -16,6 +16,26 @@ CREATE TABLE `account` (
 );
 --> statement-breakpoint
 CREATE INDEX `account_user_id_idx` ON `account` (`user_id`);--> statement-breakpoint
+CREATE TABLE `booking` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`employee_id` text NOT NULL,
+	`service_id` integer NOT NULL,
+	`date` text NOT NULL,
+	`start_time` text NOT NULL,
+	`end_time` text NOT NULL,
+	`price` integer NOT NULL,
+	`client_name` text NOT NULL,
+	`client_last_name` text NOT NULL,
+	`client_phone` text NOT NULL,
+	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
+	FOREIGN KEY (`employee_id`) REFERENCES `employee`(`user_id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`service_id`) REFERENCES `service`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "booking_time_check" CHECK("booking"."start_time" < "booking"."end_time"),
+	CONSTRAINT "booking_price_check" CHECK("booking"."price" >= 0)
+);
+--> statement-breakpoint
+CREATE INDEX `booking_employee_id_date_idx` ON `booking` (`employee_id`,`date`);--> statement-breakpoint
+CREATE INDEX `booking_service_id_idx` ON `booking` (`service_id`);--> statement-breakpoint
 CREATE TABLE `category` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`name` text NOT NULL
