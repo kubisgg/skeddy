@@ -132,7 +132,7 @@ function refuse(error: { statusCode: number, data?: unknown }) {
 }
 
 const failureText = 'Nie udało się umówić wizyty. Spróbuj ponownie.'
-const takenText = 'Ktoś właśnie zajął ten termin. Wybierz inny.'
+const takenText = 'Ten termin nie jest już dostępny. Wybierz inny.'
 const expiredText = 'Na ten termin jest już za późno. Wybierz inny.'
 
 describe('booking a visit', () => {
@@ -158,6 +158,8 @@ describe('booking a visit', () => {
       employee_id: 'ola',
       date: '2030-01-09',
       start_time: '12:00',
+      price: 80,
+      duration_minutes: 45,
       client_name: 'Jan',
       client_last_name: 'Kowalski',
       client_phone: '+48600700800',

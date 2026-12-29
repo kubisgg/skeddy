@@ -15,11 +15,14 @@ const visit = {
   employee_id: 'ola',
   date: '2030-01-07',
   start_time: '11:00',
+  price: 80,
+  duration_minutes: 45,
   client_name: ' Anna ',
   client_last_name: ' Nowak ',
   client_phone: '600 700 800',
   client_email: 'Anna@Example.com'
 }
+const trim = { service_id: 2, duration_minutes: 30 }
 const haircut = { id: 1, name: 'Haircut', category_id: 1, duration_minutes: 45, price: 80 }
 
 beforeAll(async () => {
@@ -59,7 +62,7 @@ describe('POST /api/bookings', () => {
   it('stores the normalized contact and service terms and returns only the confirmation with 201', async () => {
     vi.useFakeTimers({ now, toFake: ['Date'] })
     const post = await loadRoute('bookings.post.ts')
-    const event: FakeEvent = { headers: new Headers(), body: { ...visit, price: 1, duration_minutes: 15, end_time: '11:15' } }
+    const event: FakeEvent = { headers: new Headers(), body: { ...visit, end_time: '11:15' } }
     expect(await post(event)).toEqual({
       service: { name: 'Haircut', duration_minutes: 45 },
       employee: { name: 'Ola', last_name: 'Lis' },
@@ -69,8 +72,9 @@ describe('POST /api/bookings', () => {
       price: 80
     })
     expect(event.status).toBe(201)
+    const { duration_minutes: _, ...stored } = visit
     expect(db.select().from(schema.booking).all()).toEqual([{
-      ...visit,
+      ...stored,
       id: expect.any(Number),
       client_name: 'Anna',
       client_last_name: 'Nowak',
@@ -93,6 +97,8 @@ describe('POST /api/bookings', () => {
           { field: 'employee_id', code: 'invalid' },
           { field: 'date', code: 'invalid' },
           { field: 'start_time', code: 'invalid' },
+          { field: 'price', code: 'invalid' },
+          { field: 'duration_minutes', code: 'invalid' },
           { field: 'client_name', code: 'required' },
           { field: 'client_last_name', code: 'too_long' },
           { field: 'client_phone', code: 'invalid' },
@@ -111,6 +117,14 @@ describe('POST /api/bookings', () => {
     ['unmatched category', { service_id: 4 }, 'The employee does not perform this service']
   ])('returns 404 for an %s', (_, fields, message) => {
     expect(() => createBooking({ ...visit, ...fields }, now)).toThrow(expect.objectContaining({ statusCode: 404, message }))
+    expect(db.select().from(schema.booking).all()).toEqual([])
+  })
+
+  it.each([
+    ['price', { price: 70 }],
+    ['duration', { duration_minutes: 30 }]
+  ])('returns 404 when the %s is no longer the one the client saw', (_, seen) => {
+    expect(() => createBooking({ ...visit, ...seen }, now)).toThrow(expect.objectContaining({ statusCode: 404, message: 'The service has changed' }))
     expect(db.select().from(schema.booking).all()).toEqual([])
   })
 
@@ -137,7 +151,7 @@ describe('POST /api/bookings', () => {
     ['a visit starting right after it, without a break', 2, '11:45']
   ])('returns 409 for %s', (_, service_id, start_time) => {
     createBooking(visit, now)
-    expect(() => createBooking({ ...visit, service_id, start_time }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
+    expect(() => createBooking({ ...visit, ...(service_id === 2 && trim), start_time }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
     expect(db.select().from(schema.booking).all()).toHaveLength(1)
   })
 
@@ -145,8 +159,8 @@ describe('POST /api/bookings', () => {
     // Not today, when the visit before it would be too soon to book.
     const later = { ...visit, date: '2030-01-10' }
     createBooking(later, now)
-    expect(createBooking({ ...later, service_id: 2, start_time: '10:15' }, now).end_time).toBe('10:45')
-    expect(createBooking({ ...later, service_id: 2, start_time: '12:00' }, now).end_time).toBe('12:30')
+    expect(createBooking({ ...later, ...trim, start_time: '10:15' }, now).end_time).toBe('10:45')
+    expect(createBooking({ ...later, ...trim, start_time: '12:00' }, now).end_time).toBe('12:30')
     expect(createBooking({ ...later, employee_id: 'ewa' }, now).employee.name).toBe('Ewa')
     expect(db.select().from(schema.booking).all()).toHaveLength(4)
   })
@@ -154,10 +168,10 @@ describe('POST /api/bookings', () => {
   it('follows the break set by the admin', () => {
     db.insert(schema.salon_settings).values({ id: 1, visit_break_minutes: 0 }).run()
     createBooking(visit, now)
-    expect(createBooking({ ...visit, service_id: 2, start_time: '11:45' }, now).start_time).toBe('11:45')
+    expect(createBooking({ ...visit, ...trim, start_time: '11:45' }, now).start_time).toBe('11:45')
 
     db.update(schema.salon_settings).set({ visit_break_minutes: 20 }).run()
-    expect(() => createBooking({ ...visit, service_id: 2, start_time: '12:30' }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
+    expect(() => createBooking({ ...visit, ...trim, start_time: '12:30' }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
   })
 
   it('keeps the original price and end time after the service changes', ({ onTestFinished }) => {
@@ -167,7 +181,7 @@ describe('POST /api/bookings', () => {
     })
     db.update(schema.service).set({ price: 100, duration_minutes: 15 }).where(eq(schema.service.id, haircut.id)).run()
     expect(db.select().from(schema.booking).get()).toMatchObject({ price: 80, end_time: '11:45' })
-    expect(() => createBooking({ ...visit, start_time: '11:30' }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
+    expect(() => createBooking({ ...visit, price: 100, duration_minutes: 15, start_time: '11:30' }, now)).toThrow(expect.objectContaining({ statusCode: 409 }))
   })
 })
 

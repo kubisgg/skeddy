@@ -19,6 +19,9 @@ export interface BookingInput extends BookingContact {
   employee_id: string
   date: string
   start_time: string
+  /** The terms the client saw; the server refuses the booking when the service has changed since. */
+  price: number
+  duration_minutes: number
 }
 
 /** What the client gets back after booking: the visit as stored, without their contact details. */
@@ -92,7 +95,7 @@ export function parseBookingContact(value: unknown): ParseResult<BookingContact>
 
 /** Checks the shape of a booking request; whether the time is free is for the server to decide. */
 export function parseBookingInput(value: unknown): ParseResult<BookingInput> {
-  const { service_id, employee_id, date, start_time } = asRecord(value)
+  const { service_id, employee_id, date, start_time, price, duration_minutes } = asRecord(value)
   const contact = parseBookingContact(value)
   const issues: Issue<keyof BookingInput>[] = []
 
@@ -108,11 +111,25 @@ export function parseBookingInput(value: unknown): ParseResult<BookingInput> {
   if (!isTime(start_time)) {
     issues.push({ field: 'start_time', code: 'invalid' })
   }
+  if (!Number.isSafeInteger(price)) {
+    issues.push({ field: 'price', code: 'invalid' })
+  }
+  if (!Number.isSafeInteger(duration_minutes)) {
+    issues.push({ field: 'duration_minutes', code: 'invalid' })
+  }
 
   if (contact.issues || issues.length) {
     return { issues: [...issues, ...contact.issues ?? []] }
   }
   return {
-    data: { service_id: service_id as number, employee_id: employee_id as string, date: date as string, start_time: start_time as string, ...contact.data }
+    data: {
+      service_id: service_id as number,
+      employee_id: employee_id as string,
+      date: date as string,
+      start_time: start_time as string,
+      price: price as number,
+      duration_minutes: duration_minutes as number,
+      ...contact.data
+    }
   }
 }

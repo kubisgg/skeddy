@@ -14,7 +14,7 @@ const emit = defineEmits<{
   back: []
   /** The time is no longer free, so retrying cannot help. */
   taken: []
-  /** The service or the employee left the offer. */
+  /** The service or the employee left the offer, or the service's price or duration changed. */
   gone: []
 }>()
 
@@ -75,7 +75,7 @@ async function submit() {
   failed.value = false
   let fieldErrors: FormError[] = []
   try {
-    const body: BookingInput = { service_id: props.service.id, employee_id: props.employee.id, date: props.date, start_time: props.startTime, ...data }
+    const body: BookingInput = { service_id: props.service.id, employee_id: props.employee.id, date: props.date, start_time: props.startTime, price: props.service.price, duration_minutes: props.service.duration_minutes, ...data }
     // Not annotated: $fetch would infer its result from the annotation and hide a mismatch with the API.
     const confirmation = await $fetch('/api/bookings', { method: 'POST', body })
     emit('booked', confirmation)

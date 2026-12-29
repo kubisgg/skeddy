@@ -32,13 +32,13 @@ async function fillContact(page: Page) {
 
 /** A booking request for the employee's first free time, as another client would send it. */
 async function firstFreeBooking(page: Page, employee: string) {
-  const services = await (await page.request.get('/api/services')).json() as { id: number, name: string }[]
+  const services = await (await page.request.get('/api/services')).json() as { id: number, name: string, price: number, duration_minutes: number }[]
   const employees = await (await page.request.get('/api/employees')).json() as { id: string, name: string, last_name: string }[]
-  const service_id = services.find(entry => entry.name === service)!.id
+  const { id: service_id, price, duration_minutes } = services.find(entry => entry.name === service)!
   const employee_id = employees.find(entry => `${entry.name} ${entry.last_name}` === employee)!.id
   const { days } = await (await page.request.get('/api/availability', { params: { service_id, employee_id } })).json() as { days: { date: string, slots: string[] }[] }
   const day = days.find(entry => entry.slots.length)!
-  return { service_id, employee_id, date: day.date, start_time: day.slots[0]!, client_name: 'Jan', client_last_name: 'Kowalski', client_phone: '500600700', client_email: 'jan@example.com' }
+  return { service_id, employee_id, date: day.date, start_time: day.slots[0]!, price, duration_minutes, client_name: 'Jan', client_last_name: 'Kowalski', client_phone: '500600700', client_email: 'jan@example.com' }
 }
 
 test('a client books a visit and the time is no longer offered', async ({ page }, testInfo) => {
@@ -72,7 +72,7 @@ test('a client whose time was just taken picks another one without retyping thei
 
   expect((await page.request.post('/api/bookings', { data: booking })).status()).toBe(201)
   await dialog.getByRole('button', { name: 'Umów wizytę' }).click()
-  await expect(dialog.getByRole('alert')).toContainText('Ktoś właśnie zajął ten termin.')
+  await expect(dialog.getByRole('alert')).toContainText('Ten termin nie jest już dostępny.')
   await expect(dialog.getByRole('button', { name: time, exact: true })).toHaveCount(0)
 
   await dialog.getByRole('group', { name: 'Wolne godziny' }).getByRole('button').first().click()

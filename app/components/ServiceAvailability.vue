@@ -13,7 +13,7 @@ const employeeId = ref(performers.value.length === 1 ? performers.value[0]!.id :
 
 const availability = ref<Availability>()
 const loading = ref(false)
-/** 'gone' when the service or employee left the offer after the page loaded, so retrying cannot help. */
+/** 'gone' when the service or employee left the offer, or the service changed, after the page loaded, so retrying cannot help. */
 const failed = ref<'gone' | 'error'>()
 const date = ref<DateValue>()
 const slot = ref<string>()
@@ -220,7 +220,7 @@ watch(step, (current) => {
           color="warning"
           variant="soft"
           icon="i-lucide-clock-alert"
-          :title="notice === 'taken' ? 'Ktoś właśnie zajął ten termin. Wybierz inny.' : 'Na ten termin jest już za późno. Wybierz inny.'"
+          :title="notice === 'taken' ? 'Ten termin nie jest już dostępny. Wybierz inny.' : 'Na ten termin jest już za późno. Wybierz inny.'"
           role="alert"
           tabindex="-1"
           class="shrink-0 outline-none"
