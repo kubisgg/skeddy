@@ -167,14 +167,11 @@ function offerGone() {
 }
 
 const timesStep = useTemplateRef('timesStep')
-const confirmed = useTemplateRef('confirmed')
-const summaryId = useId()
 
-// The contact form focuses its first field itself.
+// The contact form and the confirmation take the focus themselves.
 watch(step, (current) => {
   if (current === 'times') timesStep.value?.querySelector<HTMLElement>('[role="alert"], [aria-pressed="true"]')?.focus()
 }, { flush: 'post' })
-watch(confirmation, () => confirmed.value?.focus(), { flush: 'post' })
 </script>
 
 <template>
@@ -184,23 +181,16 @@ watch(confirmation, () => confirmed.value?.focus(), { flush: 'post' })
     :close="{ disabled: saving }"
     :title="confirmation ? 'Wizyta umówiona' : `Umów: ${service.name}`"
     :description="`${formatDuration((confirmation?.service ?? service).duration_minutes)} · ${formatPrice((confirmation ?? service).price)}`"
-    :ui="{ content: 'h-[46rem] sm:h-[39rem] sm:max-w-3xl', body: 'flex flex-col' }"
+    :ui="{
+      content: ['h-[46rem] sm:h-[39rem] sm:max-w-3xl', confirmation && 'divide-y-0'],
+      // The confirmation shows its own title and details; screen readers still get these.
+      header: confirmation && 'min-h-0 p-0 sm:px-0',
+      wrapper: confirmation && 'sr-only',
+      body: 'flex flex-col'
+    }"
   >
     <template #body>
-      <div v-if="confirmation" class="m-auto flex w-full max-w-sm flex-col items-center gap-6">
-        <UIcon name="i-lucide-circle-check" class="size-12 text-primary" />
-        <div ref="confirmed" tabindex="-1" role="group" aria-label="Wizyta umówiona" :aria-describedby="summaryId" class="w-full outline-none">
-          <BookingSummary
-            :id="summaryId"
-            :service="confirmation.service.name"
-            :employee="`${confirmation.employee.name} ${confirmation.employee.last_name}`"
-            :date="confirmation.date"
-            :time="formatHours(confirmation)"
-            :price="confirmation.price"
-          />
-        </div>
-        <UButton label="Zamknij" @click="dialogOpen = false" />
-      </div>
+      <BookingConfirmed v-if="confirmation" :confirmation="confirmation" @close="dialogOpen = false" />
 
       <BookingContactForm
         v-else-if="step === 'contact' && employeeId && date && slot"

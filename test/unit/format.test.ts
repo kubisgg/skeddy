@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatPrice, formatRating, normalizeForSearch } from '../../app/utils/format.ts'
+import { formatDateParts, formatDuration, formatPrice, formatRating, normalizeForSearch } from '../../app/utils/format.ts'
 
 // Intl output uses a no-break space between the amount and the currency.
 const nbsp = (text: string) => text.replace(/\s/g, ' ')
@@ -19,6 +19,12 @@ describe('formatRating', () => {
 describe('formatDuration', () => {
   it.each([[0, '0 min'], [45, '45 min'], [60, '1 godz.'], [75, '1 godz. 15 min'], [120, '2 godz.'], [135, '2 godz. 15 min']])('formats %d minutes', (minutes, expected) => {
     expect(formatDuration(minutes)).toBe(expected)
+  })
+})
+
+describe('formatDateParts', () => {
+  it('splits the date and keeps the month in the form used after a day', () => {
+    expect(formatDateParts('2030-01-09')).toEqual({ weekday: 'środa', day: '9', month: 'stycznia' })
   })
 })
 

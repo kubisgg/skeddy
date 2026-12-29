@@ -164,7 +164,7 @@ describe('booking a visit', () => {
       client_email: 'jan@example.com'
     })
     expect(text()).toContain('Wizyta umówiona')
-    for (const part of ['Strzyżenie premium', 'Aleksandra Nowacka', 'czw., 10 stycznia', '13:00 – 14:00', formatPrice(95)]) {
+    for (const part of ['Strzyżenie premium', 'Aleksandra Nowacka', 'czwartek', '10', 'stycznia', 'ul. Wyspowa 3, Wrocław', '13:00 – 14:00', formatPrice(95)]) {
       expect(text()).toContain(part)
     }
     expect(text()).not.toContain('Strzyżenie męskie')
