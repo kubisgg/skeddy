@@ -37,6 +37,9 @@ export const availabilityDays = 28
 /** A visit starts at least this long from now, so the client has time to get to the salon. */
 const bookingLeadMinutes = 30
 
+/** An employee's time between two visits, to clean up and get ready for the next client. */
+const visitBreakMinutes = 10
+
 /** The date `days` after `date`, both "YYYY-MM-DD". */
 export function addDays(date: string, days: number) {
   const [year, month, day] = date.split('-').map(Number) as [number, number, number]
@@ -81,7 +84,7 @@ export function toTime(minutes: number) {
 
 /**
  * Start times ("HH:MM") on one day when a visit of `duration` minutes fits entirely inside `hours`
- * and overlaps none of the `busy` ranges. Starts before `earliest` (minutes since midnight) are dropped.
+ * and leaves a break before and after each of the `busy` ranges. Starts before `earliest` (minutes since midnight) are dropped.
  */
 export function freeSlots(hours: TimeRange | null, duration: number, busy: TimeRange[] = [], earliest = 0): string[] {
   if (!hours) {
@@ -92,7 +95,7 @@ export function freeSlots(hours: TimeRange | null, duration: number, busy: TimeR
   const slots: string[] = []
   for (let start = toMinutes(hours.start_time); start + duration <= end; start += slotStepMinutes) {
     const finish = start + duration
-    if (start >= earliest && !taken.some(([from, to]) => start < to && from < finish)) {
+    if (start >= earliest && !taken.some(([from, to]) => start < to + visitBreakMinutes && from < finish + visitBreakMinutes)) {
       slots.push(toTime(start))
     }
   }

@@ -79,8 +79,11 @@ describe('freeSlots', () => {
     expect(freeSlots(null, 30)).toEqual([])
   })
 
-  it('skips starts that would overlap a busy range, but allows touching it', () => {
-    expect(freeSlots(hours, 30, [{ start_time: '10:30', end_time: '11:00' }])).toEqual(['10:00', '11:00', '11:15', '11:30'])
+  it('leaves 10 minutes before and after a busy range', () => {
+    const busy = [{ start_time: '10:40', end_time: '11:05' }]
+    expect(freeSlots(hours, 30, busy)).toEqual(['10:00', '11:15', '11:30'])
+    expect(freeSlots(hours, 35, busy)).toEqual(['11:15'])
+    expect(freeSlots(hours, 30, [{ start_time: '10:40', end_time: '11:06' }])).toEqual(['10:00', '11:30'])
   })
 
   it('drops starts before the earliest minute', () => {
