@@ -365,6 +365,7 @@ describe('a chosen time that comes too close', () => {
     expect(text()).toContain('Wizyta umówiona')
     await pass(60)
     expect(text()).toContain('Wizyta umówiona')
+    expect(text()).not.toContain('Wybierz dzień i godzinę')
   })
 
   it('sends the client back once a request that outlived the time has failed', async () => {

@@ -46,8 +46,10 @@ test('a client books a visit and the time is no longer offered', async ({ page }
   const dialog = page.getByRole('dialog')
   const time = await openContactForm(page, employee)
 
+  await dialog.getByLabel('E-mail').fill('anna@')
   await dialog.getByRole('button', { name: 'Umów wizytę' }).click()
   await expect(dialog.getByText('Podaj numer telefonu')).toBeVisible()
+  await expect(dialog.getByText('Podaj poprawny adres e-mail')).toBeVisible()
 
   await fillContact(page)
   await dialog.getByRole('button', { name: 'Umów wizytę' }).click()

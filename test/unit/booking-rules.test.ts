@@ -29,6 +29,13 @@ describe('parseBookingContact', () => {
     expect(parseBookingContact({ ...contact, client_email: 'anna@' })).toEqual({ issues: [{ field: 'client_email', code: 'invalid' }] })
   })
 
+  it('limits the email to 254 characters', () => {
+    const domain = '@example.com'
+    const longest = 'x'.repeat(254 - domain.length) + domain
+    expect(parseBookingContact({ ...contact, client_email: longest }).data?.client_email).toBe(longest)
+    expect(parseBookingContact({ ...contact, client_email: `x${longest}` })).toEqual({ issues: [{ field: 'client_email', code: 'invalid' }] })
+  })
+
   it.each([null, 'text', { client_name: ' ', client_last_name: 7, client_phone: '', client_email: ' ' }])('reports every missing field for %j', (body) => {
     expect(parseBookingContact(body).issues).toEqual([
       { field: 'client_name', code: 'required' },

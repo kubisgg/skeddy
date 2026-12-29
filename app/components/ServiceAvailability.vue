@@ -108,9 +108,9 @@ const period = computed({
 })
 const periodSlots = computed(() => period.value ? slotsByPeriod.value.get(period.value)! : [])
 
-// A request in flight may still succeed, so its time is only checked again after it fails.
+// A request in flight may still succeed, so its time is only checked again after it fails. A booked time may pass.
 watch([slots, saving], () => {
-  if (!slot.value || saving.value || slots.value.includes(slot.value)) return
+  if (!slot.value || saving.value || confirmation.value || slots.value.includes(slot.value)) return
   slot.value = undefined
   if (step.value === 'contact') {
     notice.value = 'expired'

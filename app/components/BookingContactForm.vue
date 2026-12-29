@@ -104,13 +104,15 @@ onMounted(() => firstInput.value?.inputRef?.focus())
 </script>
 
 <template>
-  <!-- `saving` disables the fields instead of the form's own loading state, which ends too late to restore the focus. -->
+  <!-- `saving` disables the fields instead of the form's own loading state, which ends too late to restore the focus.
+       Without `novalidate` the browser stops a bad email with its own message and hides the other errors. -->
   <UForm
     ref="form"
     :state="contact"
     :validate="validate"
     :loading-auto="false"
     :disabled="saving"
+    novalidate
     class="flex flex-1 flex-col gap-4"
     @submit="submit"
     @error="focusFirstError"
