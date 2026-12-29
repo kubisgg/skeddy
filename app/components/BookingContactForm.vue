@@ -13,6 +13,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   booked: [confirmation: BookingConfirmation]
   back: []
+  /** The request failed without a clear refusal, so the visit may be booked and only a retry can tell. */
+  unanswered: []
   /** The time is no longer free, so retrying cannot help. */
   taken: []
   /** The service or the employee left the offer, or the service's price or duration changed. */
@@ -87,6 +89,7 @@ async function submit() {
     if (failure.statusCode === 404) return emit('gone')
     if (failure.statusCode === 400) fieldErrors = toFormErrors(failure.data?.data?.issues)
     failed.value = !fieldErrors.length
+    if (failed.value) emit('unanswered')
   } finally {
     sending = false
     saving.value = false

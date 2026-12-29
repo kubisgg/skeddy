@@ -22,6 +22,8 @@ const step = ref<'times' | 'contact'>('times')
 const contact = ref<BookingContact>({ client_name: '', client_last_name: '', client_phone: '', client_email: '' })
 const saving = ref(false)
 const attemptId = newAttemptId()
+/** The last request may have booked the visit, so the client keeps the chosen time and can safely try again. */
+const unanswered = ref(false)
 const confirmation = ref<BookingConfirmation>()
 /** Why the client was sent back from the contact form to the times. */
 const notice = ref<'taken' | 'expired'>()
@@ -109,9 +111,9 @@ const period = computed({
 })
 const periodSlots = computed(() => period.value ? slotsByPeriod.value.get(period.value)! : [])
 
-// A request in flight may still succeed, so its time is only checked again after it fails. A booked time may pass.
-watch([slots, saving], () => {
-  if (!slot.value || saving.value || confirmation.value || slots.value.includes(slot.value)) return
+// A time that may already be booked is left alone: during a request, after one without an answer, and once confirmed.
+watch([slots, saving, unanswered], () => {
+  if (!slot.value || saving.value || unanswered.value || confirmation.value || slots.value.includes(slot.value)) return
   slot.value = undefined
   if (step.value === 'contact') {
     notice.value = 'expired'
@@ -171,7 +173,9 @@ const timesStep = useTemplateRef('timesStep')
 
 // The contact form and the confirmation take the focus themselves.
 watch(step, (current) => {
-  if (current === 'times') timesStep.value?.querySelector<HTMLElement>('[role="alert"], [aria-pressed="true"]')?.focus()
+  if (current !== 'times') return
+  unanswered.value = false
+  timesStep.value?.querySelector<HTMLElement>('[role="alert"], [aria-pressed="true"]')?.focus()
 }, { flush: 'post' })
 </script>
 
@@ -204,6 +208,7 @@ watch(step, (current) => {
         :attempt-id="attemptId"
         @booked="confirmation = $event"
         @back="step = 'times'"
+        @unanswered="unanswered = true"
         @taken="timeTaken"
         @gone="offerGone"
       />

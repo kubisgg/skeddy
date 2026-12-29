@@ -371,7 +371,7 @@ describe('a chosen time that comes too close', () => {
     expect(text()).not.toContain('Wybierz dzień i godzinę')
   })
 
-  it('sends the client back once a request that outlived the time has failed', async () => {
+  it('lets the client retry a request that failed after the time had passed, and sends them back only when refused', async () => {
     let fail!: () => void
     api.book.mockImplementation(() => new Promise((_, reject) => {
       fail = () => reject(createError({ statusCode: 500 }))
@@ -381,8 +381,33 @@ describe('a chosen time that comes too close', () => {
     await pass(15)
     fail()
     await settle()
+    await pass(5)
+    expect(text()).toContain(failureText)
+
+    refuse({ statusCode: 409 })
+    await submit()
     expect(text()).toContain(expiredText)
     expect(slotLabels()).toEqual(['12:15'])
+  })
+
+  it('shows the visit when the lost request had booked it and the time passed before the retry', async () => {
+    await openAt('10:29:30')
+    refuse({ statusCode: 502 })
+    await submit()
+    await pass(5)
+    api.book.mockImplementation(() => booked)
+    await submit()
+    expect(text()).toContain('Wizyta umówiona')
+  })
+
+  it('drops a passed time when the client leaves a failed request for the times', async () => {
+    await openAt('10:29:30')
+    refuse({ statusCode: 502 })
+    await submit()
+    await pass(5)
+    await click('Zmień termin')
+    expect(slotLabels()).toEqual(['12:15'])
+    expect(button('Dalej').disabled).toBe(true)
   })
 
   it('does not blame another client when the server refuses a time that has just come too close', async () => {
