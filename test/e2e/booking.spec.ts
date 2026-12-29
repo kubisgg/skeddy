@@ -4,7 +4,7 @@ import { expect, test } from './fixtures.ts'
 
 const service = 'Men\'s haircut'
 // Every test books its own employee, because all browsers share one database.
-const staff = { categories: ['Hair'], hours: { start_time: '10:00', end_time: '16:00' } }
+const staff = { categories: ['Hair'], hours: { start_time: '10:00', end_time: '20:00' } }
 
 /** Chooses the employee's first free time and continues to the contact form; returns the time. */
 async function openContactForm(page: Page, employee: string) {
@@ -16,6 +16,8 @@ async function openContactForm(page: Page, employee: string) {
   const first = dialog.getByRole('group', { name: 'Wolne godziny' }).getByRole('button').first()
   const time = (await first.textContent())!.trim()
   await first.click()
+  // Clicking would scroll to the button by itself, so this checks that a client sees it without scrolling.
+  await expect(dialog.getByRole('button', { name: 'Dalej' })).toBeInViewport({ ratio: 1 })
   await dialog.getByRole('button', { name: 'Dalej' }).click()
   return time
 }

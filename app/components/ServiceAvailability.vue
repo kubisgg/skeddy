@@ -293,16 +293,17 @@ watch(confirmation, () => confirmed.value?.focus(), { flush: 'post' })
                 Tego dnia nie ma już wolnych godzin.
               </p>
             </div>
-
-            <div v-if="date && slot" class="flex flex-wrap items-center justify-between gap-3 rounded-md bg-elevated p-3">
-              <p class="text-sm" aria-live="polite">
-                Wybrany termin: <strong>{{ formatDate(date.toString()) }}, {{ slot }}</strong> u {{ employeeName }}.
-              </p>
-              <UButton label="Dalej" class="ml-auto" @click="enterContact" />
-            </div>
           </div>
         </div>
       </div>
+    </template>
+
+    <!-- In the footer, because a full day of times pushes the end of the body out of view. -->
+    <template v-if="step === 'times' && date && slot" #footer>
+      <p class="text-sm" aria-live="polite">
+        Wybrany termin: <strong>{{ formatDate(date.toString()) }}, {{ slot }}</strong> u {{ employeeName }}.
+      </p>
+      <UButton label="Dalej" class="ml-auto" @click="enterContact" />
     </template>
   </UModal>
 </template>
