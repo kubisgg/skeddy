@@ -78,6 +78,9 @@ describe('schema', () => {
     expect(() => db.delete(schema.service).where(eq(schema.service.id, serviceId)).run()).toThrow(/FOREIGN KEY/)
     expect(() => db.insert(schema.booking).values({ ...booking, end_time: '10:00' }).run()).toThrow(/booking_time_check/)
     expect(() => db.insert(schema.booking).values({ ...booking, price: -1 }).run()).toThrow(/booking_price_check/)
+    const config = getTableConfig(schema.booking)
+    expect(config.foreignKeys.map(foreignKey => getTableConfig(foreignKey.reference().foreignTable).name)).toEqual(['employee', 'service'])
+    expect(config.indexes.map(index => index.config.name)).toEqual(['booking_employee_id_date_idx', 'booking_service_id_idx'])
   })
 
   it('indexes verification identifiers', () => {
