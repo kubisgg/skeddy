@@ -6,8 +6,11 @@ export const maxPasswordLength = 128
 // Copy of zod's default email pattern, which Better Auth uses to validate addresses.
 const emailPattern = /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/
 
+/** The longest address email servers accept (RFC 5321). */
+const maxEmailLength = 254
+
 export function emailProblem(email: string) {
-  return emailPattern.test(email) ? undefined : 'Enter a valid email address.'
+  return email.length <= maxEmailLength && emailPattern.test(email) ? undefined : 'Enter a valid email address.'
 }
 
 export function passwordProblem(password: string) {

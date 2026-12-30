@@ -3,8 +3,6 @@ import { isDate, isTime } from './schedule-rules.ts'
 
 // Shared by the booking form and the public API, so both accept exactly the same values.
 export const bookingTextLimits = { client_name: 50, client_last_name: 50 } as const
-/** The longest address email servers accept (RFC 5321). */
-const maxEmailLength = 254
 
 export interface BookingContact {
   client_name: string
@@ -88,7 +86,7 @@ export function parseBookingContact(value: unknown): ParseResult<BookingContact>
   }
 
   const client_email = text('client_email').toLowerCase()
-  if (client_email.length > maxEmailLength || (client_email && emailProblem(client_email))) {
+  if (client_email && emailProblem(client_email)) {
     issues.push({ field: 'client_email', code: 'invalid' })
   }
 
