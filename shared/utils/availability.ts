@@ -66,6 +66,13 @@ export function salonMinutes(now = new Date()) {
   return toMinutes(salonTimeFormatter.format(now))
 }
 
+/** Whether the salon clock ever shows `time` on `date`: when the clocks go forward, 02:00 to 02:59 is skipped. */
+export function isOnSalonClock(date: string, time: string) {
+  const utc = Date.parse(`${date}T${time}:00Z`)
+  // Poland is one hour ahead of UTC in winter and two in summer.
+  return [1, 2].some(offset => salonMinutes(new Date(utc - offset * 3_600_000)) === toMinutes(time))
+}
+
 /** The salon date and minute from which visits may start. */
 export interface BookingCutoff {
   date: string
@@ -90,20 +97,25 @@ export function toTime(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
 
+/** Minutes since midnight of the day in question: negative on the day before, over 24 hours on the day after. */
+export interface MinuteRange {
+  from: number
+  to: number
+}
+
 /**
  * Start times ("HH:MM") on one day when a visit of `duration` minutes fits entirely inside `hours`
  * and leaves `visitBreak` minutes before and after each of the `busy` ranges. Starts before `earliest` (minutes since midnight) are dropped.
  */
-export function freeSlots(hours: TimeRange | null, duration: number, visitBreak: number, busy: TimeRange[] = [], earliest = 0): string[] {
+export function freeSlots(hours: TimeRange | null, duration: number, visitBreak: number, busy: MinuteRange[] = [], earliest = 0): string[] {
   if (!hours) {
     return []
   }
-  const taken = busy.map(range => [toMinutes(range.start_time), toMinutes(range.end_time)] as const)
   const end = toMinutes(hours.end_time)
   const slots: string[] = []
   for (let start = toMinutes(hours.start_time); start + duration <= end; start += slotStepMinutes) {
     const finish = start + duration
-    if (start >= earliest && !taken.some(([from, to]) => start < to + visitBreak && from < finish + visitBreak)) {
+    if (start >= earliest && !busy.some(({ from, to }) => start < to + visitBreak && from < finish + visitBreak)) {
       slots.push(toTime(start))
     }
   }

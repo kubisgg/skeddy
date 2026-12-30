@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, availableHours, bookingCutoff, earliestStart, freeSlots, isVisitBreak, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
+import { addDays, availableHours, bookingCutoff, earliestStart, freeSlots, isOnSalonClock, isVisitBreak, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
 
 // Monday to Friday 10–20, Saturday 9–16, Sunday closed.
 const openingHours = [
@@ -80,16 +80,16 @@ describe('freeSlots', () => {
   })
 
   it('follows the length of the break, down to none', () => {
-    const busy = [{ start_time: '10:45', end_time: '11:00' }]
+    const busy = [{ from: toMinutes('10:45'), to: toMinutes('11:00') }]
     expect(freeSlots(hours, 30, 0, busy)).toEqual(['10:00', '10:15', '11:00', '11:15', '11:30'])
     expect(freeSlots(hours, 30, 20, busy)).toEqual(['11:30'])
   })
 
   it('leaves 10 minutes before and after a busy range', () => {
-    const busy = [{ start_time: '10:40', end_time: '11:05' }]
+    const busy = [{ from: toMinutes('10:40'), to: toMinutes('11:05') }]
     expect(freeSlots(hours, 30, 10, busy)).toEqual(['10:00', '11:15', '11:30'])
     expect(freeSlots(hours, 35, 10, busy)).toEqual(['11:15'])
-    expect(freeSlots(hours, 30, 10, [{ start_time: '10:40', end_time: '11:06' }])).toEqual(['10:00', '11:30'])
+    expect(freeSlots(hours, 30, 10, [{ from: toMinutes('10:40'), to: toMinutes('11:06') }])).toEqual(['10:00', '11:30'])
   })
 
   it('drops starts before the earliest minute', () => {
@@ -113,6 +113,16 @@ describe('salonMinutes', () => {
   it('counts the minutes since midnight in the salon, whatever the time zone of the machine', () => {
     expect(salonMinutes(new Date('2030-01-07T09:05:00Z'))).toBe(toMinutes('10:05'))
     expect(salonMinutes(new Date('2030-07-07T22:30:00Z'))).toBe(toMinutes('00:30'))
+  })
+})
+
+describe('isOnSalonClock', () => {
+  it('skips the hour lost when the clocks go forward, on that date only', () => {
+    const times = ['01:59', '02:00', '02:59', '03:00']
+    expect(times.filter(time => isOnSalonClock('2030-03-31', time))).toEqual(['01:59', '03:00'])
+    for (const date of ['2030-03-30', '2030-07-07', '2030-10-27']) {
+      expect(times.filter(time => isOnSalonClock(date, time))).toEqual(times)
+    }
   })
 })
 

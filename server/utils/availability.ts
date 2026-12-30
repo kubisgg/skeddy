@@ -1,6 +1,6 @@
 import { and, between, eq } from 'drizzle-orm'
 import { booking, employee_category, schedule_override, service, work_hours } from '../database/schema.ts'
-import { addDays, availabilityDays, availableHours, bookingCutoff, earliestStart, freeSlots } from '../../shared/utils/availability.ts'
+import { addDays, availabilityDays, availableHours, bookingCutoff, earliestStart, freeSlots, isOnSalonClock, toMinutes } from '../../shared/utils/availability.ts'
 import { salonToday } from '../../shared/utils/schedule-rules.ts'
 import { useDb } from './db.ts'
 import { findActiveEmployee } from './employees.ts'
@@ -53,19 +53,29 @@ export function loadAvailability(serviceId: number, employeeId: string, now = ne
       .where(and(eq(schedule_override.employee_id, staff.id), between(schedule_override.date, today, last))).all()
   }
   const openingHours = listOpeningHours()
+  // From yesterday, because the break after a late visit can reach past midnight.
   const visits = db.select({ date: booking.date, start_time: booking.start_time, end_time: booking.end_time })
     .from(booking)
-    .where(and(eq(booking.employee_id, staff.id), between(booking.date, today, last))).all()
-  const busy = Map.groupBy(visits, visit => visit.date)
+    .where(and(eq(booking.employee_id, staff.id), between(booking.date, addDays(today, -1), last))).all()
+  const visitsByDate = Map.groupBy(visits, visit => visit.date)
   const { visit_break_minutes } = readSalonSettings()
   const cutoff = bookingCutoff(now)
+
+  /** The visits on `date` and the days next to it, in minutes since midnight of `date`. */
+  function busyAround(date: string) {
+    return [-1, 0, 1].flatMap(days => (visitsByDate.get(addDays(date, days)) ?? []).map(visit => ({
+      from: days * 24 * 60 + toMinutes(visit.start_time),
+      to: days * 24 * 60 + toMinutes(visit.end_time)
+    })))
+  }
 
   function slotsOn(date: string) {
     if (date < today || date > last) {
       return []
     }
     const hours = availableHours(date, schedule, openingHours)
-    return freeSlots(hours, bookable.duration_minutes, visit_break_minutes, busy.get(date), earliestStart(date, cutoff))
+    return freeSlots(hours, bookable.duration_minutes, visit_break_minutes, busyAround(date), earliestStart(date, cutoff))
+      .filter(time => isOnSalonClock(date, time))
   }
 
   return { bookable, staff, today, slotsOn }
