@@ -58,6 +58,18 @@ test('the owner adds an employee, who must set a new password at first sign-in',
   await expect(page).toHaveURL('/panel')
 })
 
+test('a bad email does not hide the errors of the other fields', async ({ page }) => {
+  await signInWithApi(page, admin.email)
+  await page.goto('/panel/employees')
+  await page.getByRole('button', { name: 'Dodaj pracownika' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nowy pracownik' })
+  await dialog.getByLabel('E-mail').fill('nina@')
+  await dialog.getByRole('button', { name: 'Dodaj pracownika' }).click()
+  await expect(dialog.getByText('Podaj poprawny adres e-mail')).toBeVisible()
+  await expect(dialog.getByText('Podaj imię')).toBeVisible()
+  await expect(dialog.getByText('Podaj stanowisko')).toBeVisible()
+})
+
 test('a deactivated employee leaves the salon page and cannot sign in', async ({ page, browser }, testInfo) => {
   const person = newEmployee(testInfo)
   await signInWithApi(page, admin.email)
