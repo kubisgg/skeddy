@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, availableHours, bookingCutoff, earliestStart, freeSlots, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
+import { addDays, availableHours, bookingCutoff, earliestStart, freeSlots, isOnSalonClock, isVisitBreak, ownHours, salonMinutes, toMinutes, type Schedule } from '../../shared/utils/availability.ts'
 
 // Monday to Friday 10–20, Saturday 9–16, Sunday closed.
 const openingHours = [
@@ -67,29 +67,45 @@ describe('freeSlots', () => {
   const hours = { start_time: '10:00', end_time: '12:00' }
 
   it('offers every 15-minute start where the whole visit fits before the end', () => {
-    expect(freeSlots(hours, 45)).toEqual(['10:00', '10:15', '10:30', '10:45', '11:00', '11:15'])
+    expect(freeSlots(hours, 45, 10)).toEqual(['10:00', '10:15', '10:30', '10:45', '11:00', '11:15'])
   })
 
   it('offers the last start that ends exactly at closing, and nothing longer than the day', () => {
-    expect(freeSlots(hours, 120)).toEqual(['10:00'])
-    expect(freeSlots(hours, 125)).toEqual([])
+    expect(freeSlots(hours, 120, 10)).toEqual(['10:00'])
+    expect(freeSlots(hours, 125, 10)).toEqual([])
   })
 
   it('has nothing on a day off', () => {
-    expect(freeSlots(null, 30)).toEqual([])
+    expect(freeSlots(null, 30, 10)).toEqual([])
   })
 
-  it('skips starts that would overlap a busy range, but allows touching it', () => {
-    expect(freeSlots(hours, 30, [{ start_time: '10:30', end_time: '11:00' }])).toEqual(['10:00', '11:00', '11:15', '11:30'])
+  it('follows the length of the break, down to none', () => {
+    const busy = [{ from: toMinutes('10:45'), to: toMinutes('11:00') }]
+    expect(freeSlots(hours, 30, 0, busy)).toEqual(['10:00', '10:15', '11:00', '11:15', '11:30'])
+    expect(freeSlots(hours, 30, 20, busy)).toEqual(['11:30'])
+  })
+
+  it('leaves 10 minutes before and after a busy range', () => {
+    const busy = [{ from: toMinutes('10:40'), to: toMinutes('11:05') }]
+    expect(freeSlots(hours, 30, 10, busy)).toEqual(['10:00', '11:15', '11:30'])
+    expect(freeSlots(hours, 35, 10, busy)).toEqual(['11:15'])
+    expect(freeSlots(hours, 30, 10, [{ from: toMinutes('10:40'), to: toMinutes('11:06') }])).toEqual(['10:00', '11:30'])
   })
 
   it('drops starts before the earliest minute', () => {
-    expect(freeSlots(hours, 30, [], toMinutes('10:15'))).toEqual(['10:15', '10:30', '10:45', '11:00', '11:15', '11:30'])
-    expect(freeSlots(hours, 30, [], toMinutes('10:16'))).toEqual(['10:30', '10:45', '11:00', '11:15', '11:30'])
+    expect(freeSlots(hours, 30, 10, [], toMinutes('10:15'))).toEqual(['10:15', '10:30', '10:45', '11:00', '11:15', '11:30'])
+    expect(freeSlots(hours, 30, 10, [], toMinutes('10:16'))).toEqual(['10:30', '10:45', '11:00', '11:15', '11:30'])
   })
 
   it('counts the grid from the start of the hours', () => {
-    expect(freeSlots({ start_time: '09:10', end_time: '10:00' }, 30)).toEqual(['09:10', '09:25'])
+    expect(freeSlots({ start_time: '09:10', end_time: '10:00' }, 30, 10)).toEqual(['09:10', '09:25'])
+  })
+})
+
+describe('isVisitBreak', () => {
+  it('accepts 0 to 60 minutes in steps of 5', () => {
+    expect([0, 5, 60].every(isVisitBreak)).toBe(true)
+    expect([-5, 7, 65, 7.5, '10', null, undefined].some(isVisitBreak)).toBe(false)
   })
 })
 
@@ -100,10 +116,20 @@ describe('salonMinutes', () => {
   })
 })
 
+describe('isOnSalonClock', () => {
+  it('skips the hour lost when the clocks go forward, on that date only', () => {
+    const times = ['01:59', '02:00', '02:59', '03:00']
+    expect(times.filter(time => isOnSalonClock('2030-03-31', time))).toEqual(['01:59', '03:00'])
+    for (const date of ['2030-03-30', '2030-07-07', '2030-10-27']) {
+      expect(times.filter(time => isOnSalonClock(date, time))).toEqual(times)
+    }
+  })
+})
+
 describe('bookingCutoff', () => {
   // Starts a visit may take on `date`, from a grid that covers the whole day.
   function startsOn(date: string, now: string) {
-    return freeSlots({ start_time: '00:00', end_time: '23:59' }, 15, [], earliestStart(date, bookingCutoff(new Date(now))))
+    return freeSlots({ start_time: '00:00', end_time: '23:59' }, 15, 10, [], earliestStart(date, bookingCutoff(new Date(now))))
   }
 
   it('keeps a start exactly 30 minutes away, but not one 29 minutes and some seconds away', () => {

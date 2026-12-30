@@ -102,6 +102,15 @@ export const opening_hours = sqliteTable('opening_hours', {
   check('opening_hours_time_check', sql`${table.start_time} < ${table.end_time}`)
 ])
 
+// One row for the whole salon, created by the first save; until then the defaults in the code apply.
+export const salon_settings = sqliteTable('salon_settings', {
+  id: integer('id').primaryKey(),
+  visit_break_minutes: integer('visit_break_minutes').notNull()
+}, table => [
+  check('salon_settings_id_check', sql`${table.id} = 1`),
+  check('salon_settings_visit_break_check', sql`${table.visit_break_minutes} >= 0`)
+])
+
 // Replaces the weekly hours on one date ("YYYY-MM-DD"); null times mean a day off.
 export const schedule_override = sqliteTable('schedule_override', {
   employee_id: text('employee_id').notNull().references(() => employee.user_id, { onDelete: 'cascade' }),
@@ -130,6 +139,30 @@ export const service = sqliteTable('service', {
   check('service_price_check', sql`${table.price} >= 0`),
   check('service_duration_check', sql`${table.duration_minutes} > 0`),
   check('service_archived_check', sql`${table.archived_at} is null or ${table.active} = 0`)
+])
+
+// end_time and price are copied from the service when the visit is booked, so editing the service later does not
+// change visits clients already agreed to. No cascade: an employee or service with visits cannot be deleted.
+export const booking = sqliteTable('booking', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  employee_id: text('employee_id').notNull().references(() => employee.user_id),
+  service_id: integer('service_id').notNull().references(() => service.id),
+  date: text('date').notNull(),
+  start_time: text('start_time').notNull(),
+  end_time: text('end_time').notNull(),
+  price: integer('price').notNull(),
+  client_name: text('client_name').notNull(),
+  client_last_name: text('client_last_name').notNull(),
+  client_phone: text('client_phone').notNull(),
+  client_email: text('client_email').notNull(),
+  // Random, known only to the client's open dialog, so a repeated request finds the visit it already booked.
+  attempt_id: text('attempt_id').notNull(),
+  created_at: integer('created_at', { mode: 'timestamp_ms' }).default(now).notNull()
+}, table => [
+  index('booking_employee_id_date_idx').on(table.employee_id, table.date),
+  index('booking_service_id_idx').on(table.service_id),
+  check('booking_time_check', sql`${table.start_time} < ${table.end_time}`),
+  check('booking_price_check', sql`${table.price} >= 0`)
 ])
 
 export const user_permission = sqliteTable('user_permission', {

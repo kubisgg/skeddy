@@ -20,7 +20,7 @@ const sections = computed(() => {
     list.push({ title: 'Grafiki', description: 'Ustalaj godziny pracy i wyjątki, takie jak urlopy.', icon: 'i-lucide-calendar-days', to: '/panel/schedules' })
   }
   if (access.value?.isAdmin) {
-    list.push({ title: 'Ustawienia salonu', description: 'Zmieniaj godziny otwarcia salonu.', icon: 'i-lucide-settings', to: '/panel/settings' })
+    list.push({ title: 'Ustawienia salonu', description: 'Zmieniaj godziny otwarcia i przerwę między wizytami.', icon: 'i-lucide-settings', to: '/panel/settings' })
   }
   return list
 })

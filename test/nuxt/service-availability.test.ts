@@ -95,7 +95,7 @@ describe('ServiceAvailability', () => {
     slotButtons()[0]!.click()
     await settle()
     expect(slotButtons()[0]!.getAttribute('aria-pressed')).toBe('true')
-    expect(text()).toContain('Wybrany termin: śr., 9 stycznia, 12:00 u Ola Nowak.')
+    expect(text()).toContain('Wybrany termin: śr., 9 stycznia, 12:00')
   })
 
   it('keeps the day and the chosen time when the day is clicked again', async () => {
@@ -106,7 +106,7 @@ describe('ServiceAvailability', () => {
     await settle()
     expect(text()).toContain('Wolne godziny: wt., 8 stycznia')
     expect(slotButtons()).toHaveLength(2)
-    expect(text()).toContain('Wybrany termin: wt., 8 stycznia, 10:00 u Ola Nowak.')
+    expect(text()).toContain('Wybrany termin: wt., 8 stycznia, 10:00')
   })
 
   it('stops offering times that become too close or pass while the dialog stays open', async () => {
@@ -321,5 +321,38 @@ describe('ServiceList booking', () => {
     expect(text()).toContain('Umów: Strzyżenie męskie')
     expect(api.availability).toHaveBeenCalledWith({ service_id: '1', employee_id: 'ola' })
     expect(api.availability).toHaveBeenCalledOnce()
+  })
+})
+
+describe('parts of the day', () => {
+  function tab(name: string) {
+    return [...document.body.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(candidate => candidate.textContent?.trim() === name)!
+  }
+
+  async function open(name: string) {
+    tab(name).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    await settle()
+  }
+
+  it('splits the times at 12:00 and 17:00 and keeps the chosen time while browsing', async () => {
+    api.availability.mockImplementation(() => availability('ola', [['2030-01-08', ['11:45', '12:00', '16:45', '17:00']], ['2030-01-09', ['17:15']]]))
+    await mountDialog({ employees: [ola] })
+    expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['11:45'])
+    slotButtons()[0]!.click()
+    await open('Po południu')
+    expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['12:00', '16:45'])
+    await open('Wieczorem')
+    expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['17:00'])
+    expect(text()).toContain('Wybrany termin: wt., 8 stycznia, 11:45')
+  })
+
+  it('opens the first part of the day with free times and disables the empty ones', async () => {
+    api.availability.mockImplementation(() => availability('ola', [['2030-01-08', ['10:00']], ['2030-01-09', ['17:15']]]))
+    await mountDialog({ employees: [ola] })
+    document.body.querySelector<HTMLElement>('[data-value="2030-01-09"]')!.click()
+    await settle()
+    expect(slotButtons().map(button => button.textContent?.trim())).toEqual(['17:15'])
+    expect(tab('Rano').disabled).toBe(true)
+    expect(tab('Wieczorem').disabled).toBe(false)
   })
 })

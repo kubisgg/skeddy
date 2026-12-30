@@ -7,6 +7,7 @@ import TimeField from '~/components/TimeField.vue'
 import WeekHoursEditor from '~/components/WeekHoursEditor.vue'
 import MySchedulePage from '~/pages/panel/my-schedule.vue'
 import SchedulesPage from '~/pages/panel/schedules.vue'
+import VisitBreakForm from '~/components/VisitBreakForm.vue'
 import SettingsPage from '~/pages/panel/settings.vue'
 import type { EmployeeSchedule } from '~~/server/utils/schedules'
 import { readJsonBody } from './support/endpoint'
@@ -16,6 +17,8 @@ const { addToast, api } = vi.hoisted(() => ({
   api: {
     openingHours: vi.fn(),
     saveOpeningHours: vi.fn(),
+    visitBreak: vi.fn(),
+    saveVisitBreak: vi.fn(),
     employees: vi.fn(),
     schedule: vi.fn(),
     saveWeek: vi.fn(),
@@ -28,6 +31,8 @@ const { addToast, api } = vi.hoisted(() => ({
 mockNuxtImport('useToast', () => () => ({ add: addToast }))
 registerEndpoint('/api/opening-hours', () => api.openingHours())
 registerEndpoint('/api/panel/settings/opening-hours', { method: 'PUT', handler: async event => api.saveOpeningHours(await readJsonBody(event)) })
+registerEndpoint('/api/panel/settings/visit-break', { method: 'GET', handler: () => api.visitBreak() })
+registerEndpoint('/api/panel/settings/visit-break', { method: 'PUT', handler: async event => api.saveVisitBreak(await readJsonBody(event)) })
 registerEndpoint('/api/panel/schedules', () => api.employees())
 registerEndpoint('/api/panel/schedules/e1', () => api.schedule('e1'))
 registerEndpoint('/api/panel/schedules/e2', () => api.schedule('e2'))
@@ -61,6 +66,7 @@ beforeEach(() => {
   addToast.mockReset()
   for (const handler of Object.values(api)) handler.mockReset()
   api.openingHours.mockReturnValue(openingHours)
+  api.visitBreak.mockReturnValue({ visit_break_minutes: 10 })
   api.employees.mockReturnValue([{ id: 'e1', name: 'Oliver', last_name: 'Bennett', active: true }, { id: 'e2', name: 'Ivy', last_name: 'Brooks', active: false }])
   api.schedule.mockImplementation((id: string) => schedule(id))
   clearNuxtData()
@@ -541,6 +547,37 @@ describe('salon settings page', () => {
     await settle()
     await wrapper.get('form').trigger('submit')
     await settle()
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
+  })
+
+  async function submitBreak(minutes: number | null) {
+    const wrapper = await mount(SettingsPage)
+    await settle()
+    const form = wrapper.getComponent(VisitBreakForm)
+    const input = form.getComponent({ name: 'UInputNumber' })
+    expect(input.props('modelValue')).toBe(10)
+    input.vm.$emit('update:modelValue', minutes)
+    await form.get('form').trigger('submit')
+    await settle()
+    return form
+  }
+
+  it('saves the break between visits', async () => {
+    api.saveVisitBreak.mockImplementation((body: unknown) => body)
+    await submitBreak(20)
+    expect(api.saveVisitBreak).toHaveBeenCalledWith({ visit_break_minutes: 20 })
+    expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Zapisano przerwę między wizytami' }))
+  })
+
+  it('asks for a break when the field is empty, and reports a failed save', async () => {
+    const form = await submitBreak(null)
+    expect(form.text()).toContain('Podaj od 0 do 60 minut, co 5')
+    expect(api.saveVisitBreak).not.toHaveBeenCalled()
+
+    api.saveVisitBreak.mockImplementation(() => {
+      throw createError({ statusCode: 500 })
+    })
+    await submitBreak(20)
     expect(addToast).toHaveBeenCalledWith(expect.objectContaining({ color: 'error' }))
   })
 })

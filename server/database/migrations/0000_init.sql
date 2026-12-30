@@ -16,6 +16,28 @@ CREATE TABLE `account` (
 );
 --> statement-breakpoint
 CREATE INDEX `account_user_id_idx` ON `account` (`user_id`);--> statement-breakpoint
+CREATE TABLE `booking` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`employee_id` text NOT NULL,
+	`service_id` integer NOT NULL,
+	`date` text NOT NULL,
+	`start_time` text NOT NULL,
+	`end_time` text NOT NULL,
+	`price` integer NOT NULL,
+	`client_name` text NOT NULL,
+	`client_last_name` text NOT NULL,
+	`client_phone` text NOT NULL,
+	`client_email` text NOT NULL,
+	`attempt_id` text NOT NULL,
+	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
+	FOREIGN KEY (`employee_id`) REFERENCES `employee`(`user_id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`service_id`) REFERENCES `service`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "booking_time_check" CHECK("booking"."start_time" < "booking"."end_time"),
+	CONSTRAINT "booking_price_check" CHECK("booking"."price" >= 0)
+);
+--> statement-breakpoint
+CREATE INDEX `booking_employee_id_date_idx` ON `booking` (`employee_id`,`date`);--> statement-breakpoint
+CREATE INDEX `booking_service_id_idx` ON `booking` (`service_id`);--> statement-breakpoint
 CREATE TABLE `category` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`name` text NOT NULL
@@ -46,6 +68,13 @@ CREATE TABLE `opening_hours` (
 	`end_time` text NOT NULL,
 	CONSTRAINT "opening_hours_weekday_check" CHECK("opening_hours"."weekday" between 0 and 6),
 	CONSTRAINT "opening_hours_time_check" CHECK("opening_hours"."start_time" < "opening_hours"."end_time")
+);
+--> statement-breakpoint
+CREATE TABLE `salon_settings` (
+	`id` integer PRIMARY KEY NOT NULL,
+	`visit_break_minutes` integer NOT NULL,
+	CONSTRAINT "salon_settings_id_check" CHECK("salon_settings"."id" = 1),
+	CONSTRAINT "salon_settings_visit_break_check" CHECK("salon_settings"."visit_break_minutes" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE `schedule_override` (

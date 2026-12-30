@@ -100,6 +100,39 @@ describe('readAvailability', () => {
   })
 })
 
+describe('readAvailability around the clock', () => {
+  const slotsOn = (date: string, at: Date) => readAvailability({ service_id: String(ids.haircut), employee_id: 'night' }, at).days.find(day => day.date === date)!.slots
+
+  beforeAll(() => {
+    const week = [0, 1, 2, 3, 4, 5, 6].map(weekday => ({ weekday, start_time: '00:00', end_time: '23:59' }))
+    db.delete(schema.opening_hours).run()
+    db.insert(schema.opening_hours).values(week).run()
+    employee('night', { categories: [db.select().from(schema.category).all().find(entry => entry.name === 'Hair')!.id] })
+    db.insert(schema.work_hours).values(week.map(day => ({ ...day, employee_id: 'night' }))).run()
+    db.insert(schema.salon_settings).values({ id: 1, visit_break_minutes: 60 }).run()
+  })
+
+  it('keeps the break between visits on both sides of midnight', () => {
+    const visit = { employee_id: 'night', service_id: ids.haircut, price: 80, client_name: 'Jan', client_last_name: 'Kowalski', client_phone: '+48600700800', client_email: 'jan@example.com', attempt_id: '0'.repeat(32) }
+    db.insert(schema.booking).values([
+      { ...visit, date: '2030-01-06', start_time: '23:10', end_time: '23:55' },
+      { ...visit, date: '2030-01-08', start_time: '00:00', end_time: '00:45' }
+    ]).run()
+    // An hour after 23:55 is 00:55, and a visit has to end an hour before midnight.
+    const slots = slotsOn('2030-01-07', new Date('2030-01-06T22:00:00Z'))
+    expect(slots[0]).toBe('01:00')
+    expect(slots.at(-1)).toBe('22:15')
+    // 00:05 in the salon, so the first visit was yesterday.
+    expect(slotsOn('2030-01-07', new Date('2030-01-06T23:05:00Z'))[0]).toBe('01:00')
+  })
+
+  it('does not offer the hour that the clocks skip', () => {
+    const at = new Date('2030-03-20T09:00:00Z')
+    expect(slotsOn('2030-03-30', at)).toContain('02:15')
+    expect(slotsOn('2030-03-31', at).slice(6, 10)).toEqual(['01:30', '01:45', '03:00', '03:15'])
+  })
+})
+
 describe('GET /api/availability', () => {
   it('reads the service and employee from the query', async () => {
     const handler = await loadRoute('availability.get.ts')
