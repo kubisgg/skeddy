@@ -3,7 +3,7 @@ import { betterAuth } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { admin } from 'better-auth/plugins'
 import * as schema from '../database/schema.ts'
-import { lastNameProblem, maxPasswordLength, minPasswordLength, passwordProblem } from '../../shared/utils/account-rules.ts'
+import { emailProblem, lastNameProblem, maxPasswordLength, minPasswordLength, passwordProblem } from '../../shared/utils/account-rules.ts'
 import { trustedIpHeaders } from './auth-ip.ts'
 import { requireAuthSecret } from './auth-secret.ts'
 import { resolveAuthUrl } from './auth-url.ts'
@@ -38,12 +38,14 @@ export const auth = betterAuth({
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      // The admin plugin writes users without checking the password policy or our additional fields.
+      // The admin plugin writes users without checking the password policy, our email limit or our additional fields.
       let problem: string | undefined
       if (ctx.path === '/admin/create-user') {
-        problem = passwordProblem(String(ctx.body?.password ?? '')) ?? lastNameProblem(ctx.body?.data?.last_name)
-      } else if (ctx.path === '/admin/update-user' && ctx.body?.data && 'last_name' in ctx.body.data) {
-        problem = lastNameProblem(ctx.body.data.last_name)
+        problem = emailProblem(String(ctx.body?.email ?? '')) ?? passwordProblem(String(ctx.body?.password ?? '')) ?? lastNameProblem(ctx.body?.data?.last_name)
+      } else if (ctx.path === '/admin/update-user' && ctx.body?.data) {
+        const { data } = ctx.body
+        problem = ('email' in data ? emailProblem(String(data.email)) : undefined)
+          ?? ('last_name' in data ? lastNameProblem(data.last_name) : undefined)
       } else if (ctx.path === '/change-password' && (await getSessionFromCtx(ctx))?.user.must_change_password) {
         // POST /api/panel/password is the only way out of a required change: it also ends the other sessions
         // opened with the temporary password, which change-password keeps unless the client asks otherwise.
