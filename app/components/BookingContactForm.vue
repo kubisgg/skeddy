@@ -13,8 +13,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   booked: [confirmation: BookingConfirmation]
   back: []
-  /** The request failed without a clear refusal, so the visit may be booked and only a retry can tell. */
-  unanswered: []
   /** The time is no longer free, so retrying cannot help. */
   taken: []
   /** The service or the employee left the offer, or the service's price or duration changed. */
@@ -25,6 +23,8 @@ const emit = defineEmits<{
 const contact = defineModel<BookingContact>('contact', { required: true })
 // The dialog stays open and keeps this form mounted while saving, so a late response still reaches it.
 const saving = defineModel<boolean>('saving', { default: false })
+/** A request failed without a clear refusal, so the visit may be booked and only a retry can tell. */
+const unanswered = defineModel<boolean>('unanswered', { default: false })
 // The model only changes once the parent renders again, too late to stop a second submit right after the first.
 let sending = false
 const failed = ref(false)
@@ -89,7 +89,7 @@ async function submit() {
     if (failure.statusCode === 404) return emit('gone')
     if (failure.statusCode === 400) fieldErrors = toFormErrors(failure.data?.data?.issues)
     failed.value = !fieldErrors.length
-    if (failed.value) emit('unanswered')
+    if (failed.value) unanswered.value = true
   } finally {
     sending = false
     saving.value = false
@@ -145,12 +145,12 @@ onMounted(() => firstInput.value?.inputRef?.focus())
       color="error"
       variant="soft"
       icon="i-lucide-circle-alert"
-      title="Nie udało się umówić wizyty. Spróbuj ponownie."
+      title="Nie wiemy, czy wizyta się zapisała. Spróbuj ponownie, żeby to sprawdzić."
       role="alert"
     />
 
     <div class="mt-auto flex flex-wrap justify-end gap-2 border-t border-default pt-4">
-      <UButton label="Zmień termin" color="neutral" variant="outline" :disabled="saving" @click="emit('back')" />
+      <UButton label="Zmień termin" color="neutral" variant="outline" :disabled="saving || unanswered" @click="emit('back')" />
       <UButton ref="submitButton" type="submit" label="Umów wizytę" :loading="saving" />
     </div>
   </UForm>

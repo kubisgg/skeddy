@@ -131,7 +131,7 @@ function refuse(error: { statusCode: number, data?: unknown }) {
   })
 }
 
-const failureText = 'Nie udało się umówić wizyty. Spróbuj ponownie.'
+const failureText = 'Nie wiemy, czy wizyta się zapisała. Spróbuj ponownie, żeby to sprawdzić.'
 const takenText = 'Ten termin nie jest już dostępny. Wybierz inny.'
 const expiredText = 'Na ten termin jest już za późno. Wybierz inny.'
 
@@ -400,14 +400,23 @@ describe('a chosen time that comes too close', () => {
     expect(text()).toContain('Wizyta umówiona')
   })
 
-  it('drops a passed time when the client leaves a failed request for the times', async () => {
-    await openAt('10:29:30')
+  it('keeps the client on the chosen time after a lost answer, until a retry gets a clear one', async () => {
+    await openAt('10:20:00')
     refuse({ statusCode: 502 })
     await submit()
-    await pass(5)
-    await click('Zmień termin')
-    expect(slotLabels()).toEqual(['12:15'])
-    expect(button('Dalej').disabled).toBe(true)
+    expect(text()).toContain(failureText)
+    expect(button('Zmień termin').disabled).toBe(true)
+
+    // Wrong details say nothing about the lost request.
+    refuse({ statusCode: 400, data: { issues: [{ field: 'client_phone', code: 'invalid' }] } })
+    await submit()
+    expect(button('Zmień termin').disabled).toBe(true)
+
+    refuse({ statusCode: 409 })
+    await submit()
+    await click('12:15')
+    await click('Dalej')
+    expect(button('Zmień termin').disabled).toBe(false)
   })
 
   it('does not blame another client when the server refuses a time that has just come too close', async () => {

@@ -95,7 +95,8 @@ test('a client who lost the answer gets the visit already booked instead of a se
     await route.abort()
   }, { times: 1 })
   await dialog.getByRole('button', { name: 'Umów wizytę' }).click()
-  await expect(dialog.getByRole('alert')).toContainText('Nie udało się umówić wizyty.')
+  await expect(dialog.getByRole('alert')).toContainText('Nie wiemy, czy wizyta się zapisała.')
+  await expect(dialog.getByRole('button', { name: 'Zmień termin' })).toBeDisabled()
 
   await dialog.getByRole('button', { name: 'Umów wizytę' }).click()
   await expect(dialog.getByRole('heading', { name: 'Wizyta umówiona' })).toBeVisible()

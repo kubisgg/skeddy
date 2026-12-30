@@ -201,6 +201,7 @@ watch(step, (current) => {
         v-else-if="step === 'contact' && employeeId && date && slot"
         v-model:contact="contact"
         v-model:saving="saving"
+        v-model:unanswered="unanswered"
         :service="service"
         :employee="{ id: employeeId, name: employeeName }"
         :date="date.toString()"
@@ -208,7 +209,6 @@ watch(step, (current) => {
         :attempt-id="attemptId"
         @booked="confirmation = $event"
         @back="step = 'times'"
-        @unanswered="unanswered = true"
         @taken="timeTaken"
         @gone="offerGone"
       />
