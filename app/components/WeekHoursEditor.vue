@@ -32,11 +32,13 @@ function showWarning(day: DayDraft) {
 </script>
 
 <template>
+  <!-- Without `novalidate` the browser stops a half-typed time in a native field with its own message instead of ours. -->
   <UForm
     :state="state"
     :validate="validate"
     :validate-on="attempted ? ['input', 'change', 'blur'] : []"
     :disabled="saving"
+    novalidate
     @submit="emit('save', fromDrafts(state.days))"
     @error="attempted = true"
   >

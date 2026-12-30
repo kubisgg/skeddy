@@ -46,6 +46,8 @@ function post(path: string, body: unknown, headers: Record<string, string> = {})
   }))
 }
 
+const tooLongEmail = `${'x'.repeat(254)}@skeddy.test`
+
 describe('accounts created by the admin plugin', () => {
   it('stores the first name, last name and role', async () => {
     const user = await createUser('admin')
@@ -59,7 +61,13 @@ describe('accounts created by the admin plugin', () => {
     expect(session?.user).toMatchObject({ email: user.email, role: 'user', last_name: 'Nowak' })
   })
 
+  it('rejects a too long email', async () => {
+    await expect(createUser('user', tooLongEmail)).rejects.toMatchObject({ statusCode: 400, body: { message: 'Enter a valid email address.' } })
+    expect(storedNames(tooLongEmail)).toBeUndefined()
+  })
+
   it.each([
+    ['no email', { email: undefined }, 'Enter a valid email address.'],
     ['a short password', { password: 'short' }, 'Password must have at least 8 characters.'],
     ['a too long password', { password: 'a'.repeat(129) }, 'Password must have at most 128 characters.'],
     ['no password', { password: undefined }, 'Password must have at least 8 characters.'],
@@ -158,6 +166,14 @@ describe('admin updates', () => {
     const target = await createUser('user')
     await expect(auth.api.adminUpdateUser({ body: { userId: target.id, data: { last_name: lastName } }, headers }))
       .rejects.toMatchObject({ statusCode: 400, body: { message: 'last_name must be a non-empty string.' } })
+    expect(storedNames(target.email)).toEqual({ name: 'Anna', last_name: 'Nowak' })
+  })
+
+  it('reject a too long email', async () => {
+    const headers = await adminHeaders()
+    const target = await createUser('user')
+    await expect(auth.api.adminUpdateUser({ body: { userId: target.id, data: { email: tooLongEmail } }, headers }))
+      .rejects.toMatchObject({ statusCode: 400, body: { message: 'Enter a valid email address.' } })
     expect(storedNames(target.email)).toEqual({ name: 'Anna', last_name: 'Nowak' })
   })
 

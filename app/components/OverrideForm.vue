@@ -74,11 +74,13 @@ async function submit() {
 </script>
 
 <template>
+  <!-- Without `novalidate` the browser stops a past or half-typed date with its own message instead of ours. -->
   <UForm
     ref="form"
     :state="state"
     :validate="validate"
     :validate-on="attempted ? ['input', 'change', 'blur'] : []"
+    novalidate
     class="flex flex-col gap-4"
     @submit="submit"
     @error="attempted = true"

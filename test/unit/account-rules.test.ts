@@ -9,6 +9,13 @@ describe('emailProblem', () => {
   it.each(['', 'bad@', '@example.com', 'no-at.example.com', 'first..last@example.test', 'a@b', 'a@b.c', 'a@-b.com', 'a b@example.com', '.a@example.com'])('rejects %j', (email) => {
     expect(emailProblem(email)).toBe('Enter a valid email address.')
   })
+
+  it('limits the length to 254 characters', () => {
+    const domain = '@example.com'
+    const longest = 'x'.repeat(254 - domain.length) + domain
+    expect(emailProblem(longest)).toBeUndefined()
+    expect(emailProblem(`x${longest}`)).toBe('Enter a valid email address.')
+  })
 })
 
 describe('passwordProblem', () => {

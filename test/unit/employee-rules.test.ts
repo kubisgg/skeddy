@@ -28,6 +28,7 @@ describe('parseEmployeeInput', () => {
     ['a numeric last name', { last_name: 7 }, { field: 'last_name', code: 'required' }],
     ['a missing email', { email: undefined }, { field: 'email', code: 'required' }],
     ['a malformed email', { email: 'ola@' }, { field: 'email', code: 'invalid' }],
+    ['a too long email', { email: `${'x'.repeat(254)}@example.com` }, { field: 'email', code: 'invalid' }],
     ['a too long job title', { job_title: 'x'.repeat(employeeTextLimits.job_title + 1) }, { field: 'job_title', code: 'too_long' }],
     ['a text category id', { category_ids: ['1'] }, { field: 'category_ids', code: 'invalid' }],
     ['a zero category id', { category_ids: [0] }, { field: 'category_ids', code: 'invalid' }],

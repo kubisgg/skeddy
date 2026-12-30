@@ -91,7 +91,8 @@ const deactivationDescription = computed(() => props.employee?.is_admin
 </script>
 
 <template>
-  <UForm ref="form" :state="state" :validate="validate" class="flex flex-col gap-4" @submit="submit">
+  <!-- Without `novalidate` the browser stops a bad email with its own message and hides the other errors. -->
+  <UForm ref="form" :state="state" :validate="validate" novalidate class="flex flex-col gap-4" @submit="submit">
     <div class="grid gap-4 sm:grid-cols-2">
       <UFormField label="Imię" name="name" required>
         <UInput v-model="state.name" autocomplete="off" class="w-full" />
